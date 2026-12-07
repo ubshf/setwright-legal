@@ -207,7 +207,7 @@ export function Dashboard({data,onWidgets,onPlan,onEditPlan,onPlans,onNew,onTran
     <header className="screen-title title-actions dashboard-title"><h1>Dein Training</h1><div className="workout-tools"><button className="circle" aria-label="Hinzufügen" onClick={()=>setAddMenu(true)}><Plus size={23}/></button>{onProfile&&<button className="circle profile-trigger" aria-label="Profil" onClick={onProfile}><Avatar profile={profileAvatar}/></button>}</div></header>
     {saved && <p className="dash-saved" role="status">Training gespeichert</p>}
     
-    <div className="widget-grid dashboard-mixed" ref={grid} onClickCapture={event=>{
+    <div className={'widget-grid dashboard-mixed'+(!plans.length?' dashboard-no-plans':'')} ref={grid} onClickCapture={event=>{
       if(suppressClick.current){suppressClick.current=false;event.preventDefault();event.stopPropagation();}
     }}>
     <section className="dashboard-plans">
