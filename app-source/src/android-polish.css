@@ -300,7 +300,26 @@ html:has(.dashboard-mixed)::-webkit-scrollbar { display: none; }
 .month-grid button[data-activity="2"],
 .month-grid button[data-activity="3"] { border: 0 !important; }
 
-.simple-form textarea { resize: none; }
+.simple-form textarea {
+  width: 100%;
+  min-height: 104px;
+  padding: 12px 14px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--canvas), var(--ink) 7%);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.45;
+}
+
+.inline-library { padding: 8px 4px 12px; }
+.inline-library > header { padding-block: 4px 12px; }
+.add-exercise {
+  flex: none;
+  margin: 8px 0 calc(54px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom)));
+  border-radius: 16px;
+}
 
 .training-active .rest-bar {
   --rest-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
