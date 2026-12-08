@@ -6,7 +6,11 @@ import { Browser } from '@capacitor/browser';
 import { readBackup } from './transfer';
 
 const native = Capacitor.isNativePlatform();
-const redirect = native ? 'de.setwright.training://auth/callback' : new URL('./', location.href).href;
+const webRedirect = new URL(
+  import.meta.env.VITE_AUTH_REDIRECT_URL || './',
+  window.location.href,
+).href;
+const redirect = native ? 'de.setwright.training://auth/callback' : webRedirect;
 const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } = import.meta.env;
 export const accountClient = url && key ? createClient(url, key, {
   auth: { flowType: 'pkce', detectSessionInUrl: !native, storageKey: 'satzwerk-auth' },
