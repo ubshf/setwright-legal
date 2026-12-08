@@ -1,5 +1,5 @@
 import React,{useRef,useState} from 'react';
-import {Check,Plus} from 'lucide-react';
+import {ArrowLeft,Check,Plus} from 'lucide-react';
 import {BottomSheet} from './sheet';
 import {newExercise} from './plans';
 import {restSeconds} from './timers';
@@ -32,7 +32,7 @@ const examples=Object.entries(catalog).flatMap(([group,names])=>[names,extra[gro
 const initialLetter=name=>{const first=name.normalize('NFD').charAt(0).toUpperCase();return /[A-Z]/.test(first)?first:'#';};
 
 const clean=name=>name.trim().toLocaleLowerCase('de');
-function InlineSheet({title,onClose,children}) { return <section className="inline-library"><header><button className="circle" aria-label="Zurück" onClick={onClose}>←</button><h2>{title}</h2></header>{children}</section>; }
+function InlineSheet({title,onClose,children}) { return <section className="inline-library"><header><button className="circle" aria-label="Zurück" onClick={onClose}><ArrowLeft size={22}/></button><h2>{title}</h2></header>{children}</section>; }
 
 export function ExerciseLibrary({custom=[],onCreate,onAdd,onClose,existing=[],inline=false,choices=null,onSelect=null,currentChoice=null}) {
   const [query,setQuery]=useState('');
