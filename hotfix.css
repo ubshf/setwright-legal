@@ -1,4 +1,4 @@
-/* Preserve the current iOS standalone empty-dashboard layout and glass widgets. */
+/* Fix the iOS standalone empty-dashboard grid and restore the APK glow background. */
 .dashboard-mixed:has(.dashboard-empty) > .dashboard-plans {
   display: grid !important;
   grid-column: 1 / -1 !important;
