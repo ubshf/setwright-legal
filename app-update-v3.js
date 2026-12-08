@@ -1,5 +1,5 @@
 (() => {
-  const BUILD = '2026-12-08-workout2';
+  const BUILD = '2026-12-08-workout3';
   if (!('serviceWorker' in navigator)) return;
   let registration, bar, label, button, checking = false, applying = false;
   const en = () => document.documentElement.lang === 'en' || document.querySelector('h1')?.textContent?.includes('Your');
@@ -22,11 +22,12 @@
     position();
   }
   function position() {
-    if (!bar) return;
-    const rest = document.querySelector('.rest-bar:not(.rest-bar-dashboard)') || document.querySelector('.rest-bar');
-    const dock = document.querySelector('.glass-dock');
-    const anchor = rest?.getBoundingClientRect().top ?? dock?.getBoundingClientRect().top ?? innerHeight - 24;
-    bar.style.bottom = Math.max(12, innerHeight - anchor + 12) + 'px';
+    const rest = document.querySelector('.rest-bar');
+    const bottom = rest ? Math.max(12, innerHeight - rest.getBoundingClientRect().top + 12) + 'px' : '';
+    document.querySelectorAll('body > .setwright-update').forEach(node => {
+      if (bottom) node.style.bottom = bottom;
+      else node.style.removeProperty('bottom');
+    });
   }
   async function version() {
     const response = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -58,33 +59,77 @@
       worker.addEventListener('statechange', changed); changed();
     });
   }
+  function waitForUpdateFound(timeout = 5000) {
+    return new Promise(resolve => {
+      let timer;
+      const finish = worker => {
+        clearTimeout(timer);
+        registration.removeEventListener('updatefound', found);
+        resolve(worker);
+      };
+      const found = () => {
+        const worker = registration.installing || registration.waiting;
+        if (worker) finish(worker);
+      };
+      registration.addEventListener('updatefound', found);
+      timer = setTimeout(() => finish(registration.installing || registration.waiting || null), timeout);
+      found();
+    });
+  }
+  function workerBuild(worker) {
+    if (!worker || typeof MessageChannel === 'undefined') return Promise.resolve(null);
+    return new Promise(resolve => {
+      const channel = new MessageChannel();
+      const timer = setTimeout(() => { channel.port1.close(); resolve(null); }, 2000);
+      channel.port1.onmessage = event => {
+        clearTimeout(timer);
+        channel.port1.close();
+        resolve(event.data?.build || null);
+      };
+      try { worker.postMessage({ type: 'GET_BUILD' }, [channel.port2]); }
+      catch { clearTimeout(timer); channel.port1.close(); resolve(null); }
+    });
+  }
+  function activate(worker) {
+    if (worker.state === 'activated') return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { cleanup(); reject(Error('activation timeout')); }, 30000);
+      const changed = () => {
+        if (worker.state === 'activated') { cleanup(); resolve(); }
+      };
+      function cleanup() {
+        clearTimeout(timer);
+        worker.removeEventListener('statechange', changed);
+        navigator.serviceWorker.removeEventListener('controllerchange', changed);
+      }
+      worker.addEventListener('statechange', changed);
+      navigator.serviceWorker.addEventListener('controllerchange', changed);
+      changed();
+      if (worker.state !== 'activated') worker.postMessage({ type: 'ACTIVATE_UPDATE' });
+    });
+  }
   async function apply() {
     if (applying) return;
     applying = true; button.disabled = true;
     label.textContent = text('Update wird geladen…', 'Downloading update…');
     try {
       const latest = await version();
+      const updateFound = registration.waiting || registration.installing ? null : waitForUpdateFound();
       await registration.update();
-      await installed(registration.installing);
-      const waiting = registration.waiting;
-      if (waiting) {
-        await new Promise((resolve, reject) => {
-          const timer = setTimeout(() => { cleanup(); reject(Error('activation timeout')); }, 30000);
-          const changed = () => { cleanup(); resolve(); };
-          function cleanup() { clearTimeout(timer); navigator.serviceWorker.removeEventListener('controllerchange', changed); }
-          navigator.serviceWorker.addEventListener('controllerchange', changed);
-          waiting.postMessage({ type: 'ACTIVATE_UPDATE' });
-        });
-      } else if (latest !== BUILD) {
-        throw Error('No complete update ready');
-      } else {
-        hide(); applying = false; return;
+      let worker = registration.waiting || registration.installing || (updateFound ? await updateFound : null);
+      if (worker && worker.state !== 'installed' && worker.state !== 'activated') await installed(worker);
+      worker = registration.waiting || worker;
+      if (worker?.state === 'installed') await activate(worker);
+      const activeBuild = await workerBuild(registration.active || worker);
+      if (activeBuild !== latest) {
+        if (latest === BUILD) { hide(); applying = false; return; }
+        throw Error('The new app worker is not active yet');
       }
       await window.__setwrightPrepareUpdate?.();
       sessionStorage.setItem('setwright-updated-to', latest);
       location.reload();
     } catch {
-      label.textContent = text('Update noch nicht bereit. Erneut versuchen.', 'Update not ready. Please retry.');
+      label.textContent = text('Update noch nicht bereit', 'Update not ready yet');
       button.disabled = false; applying = false;
     }
   }
@@ -94,7 +139,7 @@
     const success = document.createElement('aside'); success.className = 'setwright-update setwright-update-success';
     success.setAttribute('role', 'status');
     success.textContent = text('App ist aktuell · Version ' + BUILD, 'App is up to date · Version ' + BUILD);
-    document.body.append(success); setTimeout(() => success.remove(), 6000);
+    document.body.append(success); position(); setTimeout(() => success.remove(), 3000);
   }
   navigator.serviceWorker.ready.then(value => {
     registration = value;
