@@ -24,8 +24,6 @@
   padding: 10px 14px;
 }
 
-}
-
 /* The stats exercise picker has a fixed shell; only its result list scrolls. */
 .statistics-exercise-sheet .bottom-content {
   display: flex;
