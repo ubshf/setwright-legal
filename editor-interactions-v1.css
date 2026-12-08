@@ -15,7 +15,7 @@ body>.setwright-update-success{bottom:calc(80px + var(--safe-area-inset-bottom,e
 .training-active .inline-library .library-index button[data-index-active=true]{color:var(--ink);font-weight:750}
 .editor-letter-bubble{position:fixed;z-index:100;pointer-events:none;display:grid;place-items:center;width:50px;height:50px;border-radius:16px;background:var(--glass-strong);color:var(--ink);border:1px solid var(--line);font-size:28px;font-weight:650;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
 .workout-row[data-edit-id]{position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;isolation:isolate}
-.workout-row[data-edit-id]>.edit-progress,.workout-row[data-edit-id]>.row-open,.workout-row[data-edit-id]>.reorder{transform:translateX(var(--editor-swipe,0px));transition:transform 160ms ease-out}
+.workout-row[data-edit-id]>.edit-progress,.workout-row[data-edit-id]>.workout-progress,.workout-row[data-edit-id]>.row-open,.workout-row[data-edit-id]>.reorder{transform:translateX(var(--editor-swipe,0px));transition:transform 160ms ease-out}
 .workout-row[data-edit-id].editor-swipe-open{--editor-swipe:-64px;--editor-reveal:1}
 .workout-row[data-edit-id]>.editor-delete-action{position:absolute;right:0;top:50%;transform:translate(calc((1 - var(--editor-reveal,0))*24px),-50%);display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;border:1px solid #e0eef041;border-radius:17px;background:linear-gradient(145deg,#e1f3f42c,#15232d80);color:#ff8297;box-shadow:inset 0 1px 0 #ffffff42,0 5px 13px #0000001f;-webkit-backdrop-filter:blur(17px) saturate(130%);backdrop-filter:blur(17px) saturate(130%);opacity:var(--editor-reveal,0);transition:opacity 160ms ease-out,transform 160ms ease-out;pointer-events:none;z-index:3}
 .workout-row[data-edit-id].editor-swipe-open>.editor-delete-action{pointer-events:auto}
@@ -34,14 +34,19 @@ body>.setwright-update-success{bottom:calc(80px + var(--safe-area-inset-bottom,e
 .editor-delete-buttons{display:grid;grid-template-columns:1fr 1fr;gap:12px}.editor-delete-buttons button{min-height:48px;font:inherit}
 @media(prefers-reduced-motion:reduce){.training-active .inline-library .library-index button,.workout-row[data-edit-id]>*{transition:none}}
 
+.stats-exercise-index-layout{height:min(47dvh,500px);min-height:0;grid-template-columns:minmax(0,1fr) 28px;gap:8px;overflow:visible}
+.stats-exercise-index-layout .library-list{height:100%;max-height:none;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;align-content:start;scroll-behavior:auto}
+.stats-exercise-index-layout .library-index{height:100%;max-height:none;min-height:0;align-self:stretch;display:flex;flex-direction:column;justify-content:space-between;overflow:visible;touch-action:none;user-select:none;-webkit-user-select:none;z-index:3}
+.stats-exercise-index-layout .library-index button{flex:1;min-height:0;height:auto;padding:0;line-height:1;font-size:11px;transition:transform 90ms ease-out;transform-origin:center;touch-action:none}
+.stats-exercise-index-layout .library-index button[data-index-active=true]{color:var(--ink);font-weight:750}
+
 /* Follow the finger directly; animate only the release/close. */
-.workout-row[data-edit-id].editor-is-swiping>.edit-progress,.workout-row[data-edit-id].editor-is-swiping>.row-open,.workout-row[data-edit-id].editor-is-swiping>.reorder,.workout-row[data-edit-id].editor-is-swiping>.editor-delete-action{transition:none}
+.workout-row[data-edit-id].editor-is-swiping>.edit-progress,.workout-row[data-edit-id].editor-is-swiping>.workout-progress,.workout-row[data-edit-id].editor-is-swiping>.row-open,.workout-row[data-edit-id].editor-is-swiping>.reorder,.workout-row[data-edit-id].editor-is-swiping>.editor-delete-action{transition:none}
 .training-active:has(>.add-exercise)>.add-exercise,.training-active>.inline-library>.primary.full:disabled{opacity:1;background:linear-gradient(145deg,#455e6dd9,#182b3bea);border:1px solid #e0eef052;box-shadow:inset 0 1px 0 #ffffff42,0 5px 13px #0000001f;-webkit-backdrop-filter:blur(34px) saturate(140%);backdrop-filter:blur(34px) saturate(140%)}
 .training-active>.inline-library>.primary.full:disabled{color:var(--muted);cursor:default}
 :root[data-theme=light] .training-active:has(>.add-exercise)>.add-exercise,:root[data-theme=light] .training-active>.inline-library>.primary.full:disabled{background:linear-gradient(145deg,#edf5f5e6,#bfd1d9e8);color:#34505e;border-color:#ffffffa0}
 
 /* Keep swipe transforms inside the vertically scrolling edit list. */
 .training-active>.workout-rows{overflow-x:hidden;overscroll-behavior-x:none;min-width:0;max-width:100%}
-.training-active>.workout-rows>.workout-row{min-width:0;max-width:100%;box-sizing:border-box}
+.training-active>.workout-rows>.workout-row{min-width:0;max-width:100%;box-sizing:border-box;overflow-x:clip}
 
-.training-active>.workout-rows>.workout-row{overflow-x:clip}

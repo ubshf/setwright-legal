@@ -121,7 +121,8 @@
     const { rail, list, buttons, bubble } = railState, rect = rail.getBoundingClientRect();
     const index = Math.max(0, Math.min(buttons.length - 1, Math.floor((y - rect.top) / Math.max(1, rect.height) * buttons.length)));
     const letter = buttons[index].textContent.trim();
-    const item = [...list.querySelectorAll('[data-letter]')].find(row => row.dataset.letter === letter);
+    const groups = [...list.querySelectorAll('[data-letter]')];
+    const item = groups.find(row => row.dataset.letter === letter) || groups.find(row => row.dataset.letter > letter) || groups.at(-1);
     if (item) list.scrollTop += item.getBoundingClientRect().top - list.getBoundingClientRect().top;
     buttons.forEach((button, i) => {
       const wave = Math.max(0, 1 - Math.abs(i - index) / 3);
@@ -181,3 +182,4 @@
   document.addEventListener('contextmenu', event => { if (event.target.closest(rowSelector)) event.preventDefault(); });
   window.addEventListener('blur', () => { finishRow(true); resetRail(); });
 })();
+
