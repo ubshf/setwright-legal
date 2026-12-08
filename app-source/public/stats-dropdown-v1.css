@@ -26,15 +26,29 @@
 
 }
 
-/* Reuse the library's alphabet wave and finger scrub in the stats picker. */
-.stats-exercise-index-layout {
-  height: min(47dvh, 500px);
+/* The stats exercise picker has a fixed shell; only its result list scrolls. */
+.statistics-exercise-sheet .bottom-content {
+  display: flex;
+  flex-direction: column;
+  height: min(82dvh, 720px);
+  max-height: calc(94dvh - var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+  min-height: 0;
+  overflow: hidden;
+}
+.statistics-exercise-sheet .bottom-content > header,
+.statistics-exercise-sheet .library-tools,
+.statistics-exercise-sheet .library-group-filter {
+  flex: 0 0 auto;
+}
+.statistics-exercise-sheet .stats-exercise-index-layout {
+  height: auto;
+  flex: 1 1 auto;
   min-height: 0;
   grid-template-columns: minmax(0, 1fr) 28px;
   gap: 8px;
   overflow: visible;
 }
-.stats-exercise-index-layout .library-list {
+.statistics-exercise-sheet .stats-exercise-index-layout .library-list {
   height: 100%;
   max-height: none;
   min-height: 0;
@@ -42,8 +56,10 @@
   overscroll-behavior-y: contain;
   align-content: start;
   scroll-behavior: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
 }
-.stats-exercise-index-layout .library-index {
+.statistics-exercise-sheet .stats-exercise-index-layout .library-index {
   height: 100%;
   max-height: none;
   min-height: 0;
@@ -57,7 +73,7 @@
   -webkit-user-select: none;
   z-index: 3;
 }
-.stats-exercise-index-layout .library-index button {
+.statistics-exercise-sheet .stats-exercise-index-layout .library-index button {
   flex: 1;
   min-height: 0;
   height: auto;
@@ -68,10 +84,10 @@
   transform-origin: center;
   touch-action: none;
 }
-.stats-exercise-index-layout .library-index button[data-index-active=true] {
+.statistics-exercise-sheet .stats-exercise-index-layout .library-index button[data-index-active=true] {
   color: var(--ink);
   font-weight: 750;
 }
 @media (prefers-reduced-motion: reduce) {
-  .stats-exercise-index-layout .library-index button { transition: none; }
+  .statistics-exercise-sheet .stats-exercise-index-layout .library-index button { transition: none; }
 }
