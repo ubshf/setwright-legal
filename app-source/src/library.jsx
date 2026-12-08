@@ -48,7 +48,7 @@ export function ExerciseLibrary({custom=[],onCreate,onAdd,onClose,existing=[],in
       <button className="primary full" disabled={!query.trim()}>Übung erstellen</button>
     </form>
   </Frame>;
-  return <Frame title={onSelect?"Übung auswählen":"Übungsbibliothek"} onClose={onClose} tall>
+  return <Frame title={onSelect?"Übung auswählen":"Übungsbibliothek"} onClose={onClose} tall className={onSelect?'statistics-exercise-sheet':undefined}>
     <div className="library-tools"><input type="search" aria-label="Übung suchen" placeholder="Übung suchen" value={query} onChange={e=>setQuery(e.target.value)}/>{!onSelect&&<button className="icon-btn" aria-label="Eigene Übung erstellen" onClick={()=>setCreating(true)}><Plus size={22}/></button>}</div>
     <select className="library-group-filter" aria-label="Muskelgruppe filtern" value={filter} onChange={e=>setFilter(e.target.value)}><option value="">Alle Muskelgruppen</option>{(onSelect&&choices?['Übungen']:[...Object.keys(catalog),'Eigene']).map(group=><option key={group} value={group}>{group}</option>)}</select>
     <div className={"library-index-layout"+(onSelect?" stats-exercise-index-layout":"")}><div className="library-list" ref={listRef}>{items.map((item,index)=>{
