@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 import { readBackup } from './transfer';
+import { currentLocale } from './i18n';
 
 const native = Capacitor.isNativePlatform();
 const redirect = native ? 'de.setwright.training://auth/callback' : 'https://ubshf.github.io/setwright-legal/';
@@ -43,6 +44,12 @@ export async function emailAuth(email, password, register, username) {
     ? await accountClient.auth.signUp({ ...input, options: { emailRedirectTo: import.meta.env.VITE_AUTH_EMAIL_REDIRECT_URL || redirect, data: { username: username?.trim().toLowerCase(), ...(termsUrl&&privacyUrl&&termsVersion ? { terms_version: termsVersion, terms_accepted_at: new Date().toISOString() } : {}) } } })
     : await accountClient.auth.signInWithPassword(input);
   if (error?.code === 'invalid_credentials') throw Error('E-Mail oder Passwort ist falsch. Hast du deine E-Mail schon bestätigt?');
+  if (error?.code === 'over_email_send_rate_limit') throw Error(currentLocale()==='en-US'
+    ? 'The sign-up email service reached its hourly sending limit. Please try again later. To send confirmation emails to other addresses, the project needs custom SMTP.'
+    : 'Der Bestätigungsversand hat das stündliche Limit erreicht. Bitte versuche es später erneut. Für andere E-Mail-Adressen muss ein eigener SMTP-Maildienst eingerichtet sein.');
+  if (error?.code === 'email_address_not_authorized') throw Error(currentLocale()==='en-US'
+    ? 'The default email service cannot send to this address. The project needs custom SMTP for public sign-ups.'
+    : 'Der Standard-E-Maildienst darf an diese Adresse nicht senden. Für öffentliche Registrierungen braucht das Projekt einen eigenen SMTP-Maildienst.');
   if (error) throw error;
   return Boolean(data.session);
 }
