@@ -23,3 +23,55 @@
   min-height: 48px;
   padding: 10px 14px;
 }
+
+}
+
+/* Reuse the library's alphabet wave and finger scrub in the stats picker. */
+.stats-exercise-index-layout {
+  height: min(47dvh, 500px);
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) 28px;
+  gap: 8px;
+  overflow: visible;
+}
+.stats-exercise-index-layout .library-list {
+  height: 100%;
+  max-height: none;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  align-content: start;
+  scroll-behavior: auto;
+}
+.stats-exercise-index-layout .library-index {
+  height: 100%;
+  max-height: none;
+  min-height: 0;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: visible;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: 3;
+}
+.stats-exercise-index-layout .library-index button {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  padding: 0;
+  line-height: 1;
+  font-size: 11px;
+  transition: transform 90ms ease-out;
+  transform-origin: center;
+  touch-action: none;
+}
+.stats-exercise-index-layout .library-index button[data-index-active=true] {
+  color: var(--ink);
+  font-weight: 750;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stats-exercise-index-layout .library-index button { transition: none; }
+}

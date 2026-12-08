@@ -132,7 +132,7 @@
     bubble.style.top = Math.max(12, Math.min(innerHeight - 64, y - 25)) + 'px';
   }
   function startRail(event, y) {
-    const rail = event.target.closest('.training-active .inline-library .library-index'); if (!rail) return false;
+    const rail = event.target.closest('.training-active .inline-library .library-index,.stats-exercise-index-layout .library-index'); if (!rail) return false;
     const list = rail.parentElement.querySelector('.library-list'), buttons = [...rail.querySelectorAll('button')];
     if (!list || !buttons.length) return false;
     event.preventDefault(); resetRail();
@@ -172,7 +172,7 @@
     event.preventDefault(); emit({ type: 'move', id: row.dataset.editId, beforeId: before?.dataset.editId ?? null });
   });
   document.addEventListener('scroll', event => {
-    const list = event.target; if (!(list instanceof Element) || !list.matches('.training-active .inline-library .library-list') || railState) return;
+    const list = event.target; if (!(list instanceof Element) || !list.matches('.training-active .inline-library .library-list,.stats-exercise-index-layout .library-list') || railState) return;
     const top = list.getBoundingClientRect().top + 2;
     const groups = [...list.querySelectorAll('[data-letter]')];
     const current = groups.filter(row => row.getBoundingClientRect().top <= top).at(-1) || groups[0];
