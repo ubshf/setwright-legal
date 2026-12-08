@@ -4,7 +4,7 @@ import { currentLocale } from './i18n';
 
 let openSheets=0;
 let previousOverflow;
-export function BottomSheet({title, onClose, children, tall = false, className = ''}) {
+export function BottomSheet({title, onClose, children, tall = false, className = '', dismissible = true}) {
   const panel = useRef(null);
   const start = useRef(null);
   const [offset,setOffset] = useState(0);
@@ -14,15 +14,15 @@ export function BottomSheet({title, onClose, children, tall = false, className =
     return ()=>{if(--openSheets===0)document.body.style.overflow=previousOverflow;};
   }, []);
   const end = event => {
-    if (start.current != null && event.clientY-start.current > 65) onClose();
+    if (dismissible && start.current != null && event.clientY-start.current > 65) onClose();
     start.current = null;
     setOffset(0);
   };
-  return <dialog ref={panel} className={'bottom-sheet'+(tall?' tall-sheet':'')+(className?' '+className:'')} aria-label={title} onCancel={event => {event.preventDefault();onClose();}} onClick={event => {if(event.target===event.currentTarget)onClose();}}>
+  return <dialog ref={panel} className={'bottom-sheet'+(tall?' tall-sheet':'')+(className?' '+className:'')} aria-label={title} onCancel={event => {event.preventDefault();if(dismissible)onClose();}} onClick={event => {if(dismissible&&event.target===event.currentTarget)onClose();}}>
     <div className="bottom-content" style={{'--drag':offset+'px'}}>
-      <div className="grip" aria-hidden="true" onPointerDown={event=>{start.current=event.clientY;event.currentTarget.setPointerCapture(event.pointerId);}}
-        onPointerMove={event=>{if(start.current!=null)setOffset(Math.max(0,event.clientY-start.current));}} onPointerUp={end} onPointerCancel={()=>{start.current=null;setOffset(0);}}><i/></div>
-      <header><h2>{title}</h2><button className="icon-btn" type="button" aria-label="Schließen" onClick={onClose}><X size={20}/></button></header>
+      <div className="grip" aria-hidden="true" onPointerDown={event=>{if(!dismissible)return;start.current=event.clientY;event.currentTarget.setPointerCapture(event.pointerId);}}
+        onPointerMove={event=>{if(dismissible&&start.current!=null)setOffset(Math.max(0,event.clientY-start.current));}} onPointerUp={end} onPointerCancel={()=>{start.current=null;setOffset(0);}}><i/></div>
+      <header><h2>{title}</h2>{dismissible&&<button className="icon-btn" type="button" aria-label="Schließen" onClick={onClose}><X size={20}/></button>}</header>
       {children}
     </div>
   </dialog>;
