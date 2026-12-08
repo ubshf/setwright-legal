@@ -1,0 +1,8 @@
+/* Standalone update notice; position is independent of page scrolling. */
+body>.setwright-update{position:fixed;inset:auto 12px calc(104px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));margin:0 auto;width:min(calc(100% - 24px),550px);max-width:550px;box-sizing:border-box;z-index:61;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border:1px solid var(--line,#ffffff40);border-radius:22px;background:var(--glass,#23333eed);-webkit-backdrop-filter:blur(24px) saturate(135%);backdrop-filter:blur(24px) saturate(135%);color:var(--ink,#f4f7f8);box-shadow:inset 0 1px 0 #ffffff32,0 13px 38px #00000024;font:inherit;transform:none}
+body>.setwright-update span{min-width:0;font-weight:600;line-height:1.35}
+body>.setwright-update button.primary{appearance:none;-webkit-appearance:none;flex-shrink:0;min-height:44px;padding:10px 14px;border:1px solid #f3fbfc9c;border-radius:16px;background:linear-gradient(150deg,#effafd,#b2d8e1);color:#11252d;box-shadow:inset 0 1px 0 #fff,0 5px 15px #0002;font:inherit;font-weight:650;line-height:1.2;cursor:pointer}
+:root[data-theme=light] body>.setwright-update button.primary{background:#285b6a;color:#fff;border-color:#ffffff8a}
+body>.setwright-update button:disabled{opacity:.65}
+:root.setwright-has-update .app-main{padding-bottom:calc(220px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))}
+body>.setwright-update-success{justify-content:center;text-align:center;font-size:14px}
