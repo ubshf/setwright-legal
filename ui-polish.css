@@ -1,0 +1,10 @@
+/* Scoped refinements for cloud actions, update notice and dock only. */
+.profile-cloud-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;width:100%;margin-top:18px}
+.profile-cloud-actions>button{width:100%;min-height:50px;white-space:normal;line-height:1.35;padding:13px 16px}
+.setwright-update{font-family:inherit;color:var(--ink);background:var(--glass);border:1px solid var(--line);box-shadow:inset 0 1px 0 #ffffff32,0 13px 38px #00000024}
+.setwright-update button.primary{font-family:inherit;background:linear-gradient(150deg,#effafd,#b2d8e1);color:#11252d;border:1px solid #f3fbfc9c;box-shadow:inset 0 1px 0 #fff,0 5px 15px #0002;border-radius:16px;cursor:pointer}
+:root[data-theme=light] .setwright-update button.primary{background:#285b6a;color:white;border-color:#ffffff8a}
+.app .tabbar.glass-dock{background:linear-gradient(160deg,#bedee316,#3761730e 45%,#a8d1dc10);backdrop-filter:blur(24px) saturate(155%);-webkit-backdrop-filter:blur(24px) saturate(155%)}
+@media(max-width:849px){
+:root:has(.glass-dock)::after{content:"";position:fixed;inset:auto 0 0;height:calc(58px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));pointer-events:none;z-index:58;background:linear-gradient(transparent,color-mix(in srgb,var(--canvas) 18%,transparent));backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);mask-image:linear-gradient(transparent 0%,#0002 25%,#0008 60%,#000 100%);-webkit-mask-image:linear-gradient(transparent 0%,#0002 25%,#0008 60%,#000 100%)}
+}

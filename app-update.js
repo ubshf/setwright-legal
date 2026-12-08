@@ -1,5 +1,5 @@
 (() => {
-  const BUILD = '2026-12-08-update1';
+  const BUILD = '2026-12-08-polish1';
   if (!('serviceWorker' in navigator)) return;
   let registration, latest, bar;
   const en = () => document.documentElement.lang === 'en' || document.querySelector('h1')?.textContent?.includes('Your');
@@ -11,6 +11,7 @@
     const label = document.createElement('span');
     label.textContent = en() ? 'Update available' : 'Update verfügbar';
     const button = document.createElement('button');
+    button.className = 'primary';
     button.textContent = en() ? 'Update app' : 'App updaten';
     button.addEventListener('click', async () => {
       button.disabled = true;

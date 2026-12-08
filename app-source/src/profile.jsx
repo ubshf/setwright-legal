@@ -251,7 +251,7 @@ export function ProfilePopup({ profile, account, onClose, onSettings, onSave }) 
 }
 
 function CloudActions({ account }) {
-  return account.choice ? <div className="profile-actions">
+  return account.choice ? <div className="profile-actions profile-cloud-actions">
     <button className="outline" disabled={account.busy} onClick={()=>account.sync('upload')}>
       {account.choice.revision?'Cloud-Stand durch lokale Daten ersetzen':'Lokale Daten übernehmen'}
     </button>

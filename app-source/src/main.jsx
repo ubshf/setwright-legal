@@ -63,7 +63,7 @@ function RestBar({remaining,duration,until,paused,onToggle,onSkip,next,label,act
 function App() {
   const [data, setData] = useState(readData);
   const account=useAccount(data,setData);
-  const [profileOpen,setProfileOpen]=useState(accountDeletionRequested);
+  const [profileOpen,setProfileOpen]=useState(accountDeletionRequested || window.__setwrightOAuthReturn === true);
   const [page, setPage] = useState('Dashboard');
   const [active, setActive] = useState(()=>Object.entries(readData().clocks??{}).find(([,clock])=>clock?.startedAt)?.[0]??null);
   const sheetGesture=useRef(null);
