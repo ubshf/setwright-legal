@@ -1,5 +1,5 @@
 (() => {
-  const BUILD = '2026-12-08-editor1';
+  const BUILD = '2026-12-08-editor2';
   if (!('serviceWorker' in navigator)) return;
   let registration, bar, label, button, checking = false, applying = false;
   const en = () => document.documentElement.lang === 'en' || document.querySelector('h1')?.textContent?.includes('Your');
@@ -85,7 +85,7 @@
     const success = document.createElement('aside'); success.className = 'setwright-update setwright-update-success';
     success.setAttribute('role', 'status');
     success.textContent = text('App ist aktuell · Version ' + BUILD, 'App is up to date · Version ' + BUILD);
-    document.body.append(success); setTimeout(() => success.remove(), 6000);
+    document.body.append(success); setTimeout(() => success.remove(), 3000);
   }
   navigator.serviceWorker.ready.then(value => {
     registration = value;

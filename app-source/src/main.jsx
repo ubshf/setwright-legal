@@ -86,6 +86,11 @@ function App() {
   const [sheetDrag,setSheetDrag]=useState(0);
   const [exercise, setExercise] = useState(null);
   const [draft,setDraft] = useState(null);
+  useEffect(() => {
+    const onEditorAction = event => setDraft(current => window.SetwrightEditor?.reduceDraft(current, event.detail) ?? current);
+    window.addEventListener('setwright-editor-action', onEditorAction);
+    return () => window.removeEventListener('setwright-editor-action', onEditorAction);
+  }, []);
   const [library,setLibrary] = useState(false);
   const [editExercise,setEditExercise] = useState(null);
   const [finished, setFinished] = useState(false);
@@ -222,10 +227,11 @@ function App() {
           const rows=session[item.id], done=isDone(rows,item), next=list[index+1];
           const linked=connects(item,next);
           const move=delta=>{const exercises=[...list];[exercises[index],exercises[index+delta]]=[exercises[index+delta],exercises[index]];setDraft({...draft,exercises});};
-          return <React.Fragment key={item.id}><div className="workout-row">
+          return <React.Fragment key={item.id}><div className="workout-row" data-edit-id={draft?item.id:undefined}>
+            {draft&&<button type="button" className="editor-delete-action" aria-label={item.name+' entfernen'}><Trash2 size={20}/></button>}
             {draft&&<span className="workout-progress edit-progress" aria-hidden="true"><Pencil size={17}/></span>}{!draft&&<button className="workout-progress" data-current={activeWorkout&&nextExercise?.id===item.id} aria-label={item.name+' öffnen · '+(rows??[]).filter(row=>row?.done).length+' von '+setCount(rows,item)+' Sätzen'} style={{'--done':Math.round(100*(rows??[]).filter(row=>row?.done).length/Math.max(1,setCount(rows,item)))+'%'}} onClick={()=>showExercise(item.id)}>{done?'✓':''}</button>}
             <button className="row-open" onClick={()=>draft?setEditExercise(item):showExercise(item.id)}><span><strong>{item.name}</strong><small>{setCount(rows,item)} Sätze · {item.reps} Wdh. · Pause {formatTime(restSeconds(item,prefs.restSeconds))}{item.optional&&<span className="optional-tag"> · Optional</span>}</small></span><ChevronRight size={17}/></button>
-            {draft&&<div className="reorder"><button className="quiet" disabled={!index} aria-label={item.name+' nach oben'} onClick={()=>move(-1)}><ArrowUp size={17}/></button><button className="quiet" disabled={!next} aria-label={item.name+' nach unten'} onClick={()=>move(1)}><ArrowDown size={17}/></button></div>}
+            {draft&&<div className="reorder"><button type="button" className="quiet editor-drag-handle" aria-label={item.name+' verschieben'} title="Ziehen zum Verschieben"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{[8,16].flatMap(x=>[5,12,19].map(y=><circle key={x+'-'+y} cx={x} cy={y} r="1.6"/>))}</svg></button></div>}
           </div>{next&&<button className={'superset-link '+(linked?'linked':'')} aria-label={item.name+' und '+next.name+(linked?' Supersatz lösen':' als Supersatz verbinden')} aria-pressed={!!linked} onClick={()=>{const owner=draft??plan;const updated={...owner,exercises:list.map(ex=>ex.id===item.id?{...ex,supersetNext:linked?null:next.id}:ex)};if(draft)setDraft(updated);else setData(current=>({...current,plans:current.plans.map(value=>value.id===owner.id?updated:value)}));}}><Link2 size={20}/>{linked&&<span>Supersatz</span>}</button>}</React.Fragment>;
         })}</div>
         {draft&&<button className="outline full add-exercise" onClick={()=>setLibrary(true)}><Plus size={20}/> Übungen hinzufügen</button>}
