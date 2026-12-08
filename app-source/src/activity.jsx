@@ -52,7 +52,7 @@ const metrics = {
   reps: ['Wiederholungen','Wdh.', rows => rows.reduce((total,row) => total + Number(row.reps),0)],
 };
 
-export function Statistics({history, plans, initialExercise, unit:weightUnit='kg'}) {
+export function Statistics({history, plans, customExercises=[], initialExercise, unit:weightUnit='kg'}) {
   const locale=currentLocale();
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits:1 });
   const entryDate = new Intl.DateTimeFormat(locale, { day:'numeric', month:'short' });
@@ -61,6 +61,7 @@ export function Statistics({history, plans, initialExercise, unit:weightUnit='kg
   const normalize = name => name.trim().toLocaleLowerCase('de');
   const uniqueNames = new Map(Array.from(names.values(), name => [normalize(name),name]));
   const [choice,setChoice] = useState(initialExercise?normalize(initialExercise):'');
+  const [chosenName,setChosenName] = useState(initialExercise??'');
   const [filter,setFilter]=useState(null);
   const [query,setQuery]=useState('');
   const exerciseListRef=useRef(null);
@@ -101,10 +102,10 @@ export function Statistics({history, plans, initialExercise, unit:weightUnit='kg
   return <>
     <header className="screen-title"><h1>Statistik</h1></header>
     <div className="stat-controls stat-sheet-controls">
-      <button type="button" className="exercise-filter" aria-expanded={filter==='exercise'} onClick={()=>{setFilter(filter==='exercise'?null:'exercise');setQuery('');}}><span><small>Übung</small><strong>{filters.exercise.options.find(([value])=>value===selected)?.[1]??'Übung auswählen'}</strong></span><ChevronRight size={16}/></button>
+      <button type="button" className="exercise-filter" aria-expanded={filter==='exercise'} onClick={()=>{setFilter(filter==='exercise'?null:'exercise');setQuery('');}}><span><small>Übung</small><strong>{filters.exercise.options.find(([value])=>value===selected)?.[1]??(choice?(window.SetwrightI18n?.exerciseName(chosenName)||chosenName):'Übung auswählen')}</strong></span><ChevronRight size={16}/></button>
       {['metric','period','reps'].map(id=><PreferenceChoice key={id} label={filters[id].title} value={filters[id].value} options={filters[id].options} onChange={filters[id].update}/>) }
     </div>
-    {filter==='exercise'&&<ExerciseLibrary choices={filters.exercise.options.map(([,name])=>name)} currentChoice={filters.exercise.options.find(([value])=>value===selected)?.[1]} onSelect={name=>{setChoice(normalize(name));setFilter(null);}} onClose={()=>setFilter(null)}/>}
+    {filter==='exercise'&&<ExerciseLibrary custom={customExercises} currentChoice={filters.exercise.options.find(([value])=>value===selected)?.[1]??chosenName} onSelect={name=>{setChoice(normalize(name));setChosenName(name);setFilter(null);}} onClose={()=>setFilter(null)}/>}
     <section className="sheet chart">
       <h2>{label}</h2>
       {points.length ? <>

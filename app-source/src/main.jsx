@@ -238,7 +238,7 @@ function App() {
         </>}
       </>}
       {page === 'Kalender' && <CalendarView history={data.history} plans={data.plans} onPlan={open} unit={prefs.unit}/>}
-      {page === 'Statistik' && <Statistics history={data.history} plans={data.plans} initialExercise={progressExercise} unit={prefs.unit}/>}
+      {page === 'Statistik' && <Statistics history={data.history} plans={data.plans} customExercises={data.customExercises??[]} initialExercise={progressExercise} unit={prefs.unit}/>}
       {page === 'Einstellungen' && <>
         <header className="screen-title"><h1>Einstellungen</h1></header>
         <section className="sheet preferences">
