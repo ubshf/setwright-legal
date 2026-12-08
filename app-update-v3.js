@@ -1,5 +1,5 @@
 (() => {
-  const BUILD = '2026-12-08-signupfix1';
+  const BUILD = '2026-12-08-workout2';
   if (!('serviceWorker' in navigator)) return;
   let registration, bar, label, button, checking = false, applying = false;
   const en = () => document.documentElement.lang === 'en' || document.querySelector('h1')?.textContent?.includes('Your');
@@ -19,6 +19,14 @@
     button.addEventListener('click', apply);
     bar.append(label, button); document.body.append(bar);
     document.documentElement.classList.add('setwright-has-update');
+    position();
+  }
+  function position() {
+    if (!bar) return;
+    const rest = document.querySelector('.rest-bar:not(.rest-bar-dashboard)') || document.querySelector('.rest-bar');
+    const dock = document.querySelector('.glass-dock');
+    const anchor = rest?.getBoundingClientRect().top ?? dock?.getBoundingClientRect().top ?? innerHeight - 24;
+    bar.style.bottom = Math.max(12, innerHeight - anchor + 12) + 'px';
   }
   async function version() {
     const response = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -72,6 +80,7 @@
       } else {
         hide(); applying = false; return;
       }
+      await window.__setwrightPrepareUpdate?.();
       sessionStorage.setItem('setwright-updated-to', latest);
       location.reload();
     } catch {
@@ -85,7 +94,7 @@
     const success = document.createElement('aside'); success.className = 'setwright-update setwright-update-success';
     success.setAttribute('role', 'status');
     success.textContent = text('App ist aktuell · Version ' + BUILD, 'App is up to date · Version ' + BUILD);
-    document.body.append(success); setTimeout(() => success.remove(), 3000);
+    document.body.append(success); setTimeout(() => success.remove(), 6000);
   }
   navigator.serviceWorker.ready.then(value => {
     registration = value;
@@ -95,5 +104,9 @@
     });
     check(); setInterval(check, 60000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    window.addEventListener('resize', position);
+    window.addEventListener('scroll', position, true);
+    new MutationObserver(position).observe(document.body,{childList:true,subtree:true});
+    setInterval(position,500);
   });
 })();
