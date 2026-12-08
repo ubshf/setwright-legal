@@ -16,9 +16,9 @@ body>.setwright-update-success{bottom:calc(80px + var(--safe-area-inset-bottom,e
 .editor-letter-bubble{position:fixed;z-index:100;pointer-events:none;display:grid;place-items:center;width:50px;height:50px;border-radius:16px;background:var(--glass-strong);color:var(--ink);border:1px solid var(--line);font-size:28px;font-weight:650;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
 .workout-row[data-edit-id]{position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;isolation:isolate}
 .workout-row[data-edit-id]>.edit-progress,.workout-row[data-edit-id]>.row-open,.workout-row[data-edit-id]>.reorder{transform:translateX(var(--editor-swipe,0px));transition:transform 160ms ease-out}
-.workout-row[data-edit-id].editor-swipe-open{--editor-swipe:-64px}
-.workout-row[data-edit-id]>.editor-delete-action{position:absolute;right:0;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:48px;height:48px;min-height:48px;padding:0;border:1px solid #fb718566;border-radius:15px;background:#d7435729;color:#fb7185;opacity:0;pointer-events:none;z-index:0}
-.workout-row[data-edit-id].editor-swipe-open>.editor-delete-action{opacity:1;pointer-events:auto;z-index:3}
+.workout-row[data-edit-id].editor-swipe-open{--editor-swipe:-64px;--editor-reveal:1}
+.workout-row[data-edit-id]>.editor-delete-action{position:absolute;right:0;top:50%;transform:translate(calc((1 - var(--editor-reveal,0))*24px),-50%);display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;border:1px solid #e0eef041;border-radius:17px;background:linear-gradient(145deg,#e1f3f42c,#15232d80);color:#ff8297;box-shadow:inset 0 1px 0 #ffffff42,0 5px 13px #0000001f;-webkit-backdrop-filter:blur(17px) saturate(130%);backdrop-filter:blur(17px) saturate(130%);opacity:var(--editor-reveal,0);transition:opacity 160ms ease-out,transform 160ms ease-out;pointer-events:none;z-index:3}
+.workout-row[data-edit-id].editor-swipe-open>.editor-delete-action{pointer-events:auto}
 .workout-row[data-edit-id]>.row-open{min-width:0}
 .workout-row[data-edit-id]>.reorder{position:relative;z-index:1}
 .workout-row[data-edit-id] .editor-drag-handle{display:grid;place-items:center;min-height:44px;width:35px;cursor:grab;touch-action:none;color:var(--muted)}
@@ -33,3 +33,9 @@ body>.setwright-update-success{bottom:calc(80px + var(--safe-area-inset-bottom,e
 .editor-delete-dialog h2{margin:0 0 12px;font-size:24px}.editor-delete-dialog p{margin:0 0 20px;line-height:1.45;color:var(--muted)}
 .editor-delete-buttons{display:grid;grid-template-columns:1fr 1fr;gap:12px}.editor-delete-buttons button{min-height:48px;font:inherit}
 @media(prefers-reduced-motion:reduce){.training-active .inline-library .library-index button,.workout-row[data-edit-id]>*{transition:none}}
+
+/* Follow the finger directly; animate only the release/close. */
+.workout-row[data-edit-id].editor-is-swiping>.edit-progress,.workout-row[data-edit-id].editor-is-swiping>.row-open,.workout-row[data-edit-id].editor-is-swiping>.reorder,.workout-row[data-edit-id].editor-is-swiping>.editor-delete-action{transition:none}
+.training-active:has(>.add-exercise)>.add-exercise,.training-active>.inline-library>.primary.full:disabled{opacity:1;background:linear-gradient(145deg,#455e6dd9,#182b3bea);border:1px solid #e0eef052;box-shadow:inset 0 1px 0 #ffffff42,0 5px 13px #0000001f;-webkit-backdrop-filter:blur(34px) saturate(140%);backdrop-filter:blur(34px) saturate(140%)}
+.training-active>.inline-library>.primary.full:disabled{color:var(--muted);cursor:default}
+:root[data-theme=light] .training-active:has(>.add-exercise)>.add-exercise,:root[data-theme=light] .training-active>.inline-library>.primary.full:disabled{background:linear-gradient(145deg,#edf5f5e6,#bfd1d9e8);color:#34505e;border-color:#ffffffa0}

@@ -90,7 +90,10 @@
     if (g.swiping) {
       event.preventDefault(); suppressClickUntil = Date.now() + 700;
       const opened = g.row.classList.contains('editor-swipe-open') ? -64 : 0;
-      g.row.style.setProperty('--editor-swipe', Math.max(-72, Math.min(0, opened + dx)) + 'px');
+      const offset = Math.max(-72, Math.min(0, opened + dx));
+      g.row.classList.add('editor-is-swiping');
+      g.row.style.setProperty('--editor-swipe', offset + 'px');
+      g.row.style.setProperty('--editor-reveal', String(Math.min(1, -offset / 64)));
     } else if (Math.abs(dy) > 12) { clearTimeout(g.timer); gesture = null; }
   }
   function finishRow(cancelled = false) {
@@ -104,7 +107,9 @@
       const dx = g.x - g.startX;
       if (!cancelled) g.row.classList.toggle('editor-swipe-open', dx < -24 || (g.row.classList.contains('editor-swipe-open') && dx < 24));
     }
+    g.row.classList.remove('editor-is-swiping');
     g.row.style.removeProperty('--editor-swipe');
+    g.row.style.removeProperty('--editor-reveal');
   }
   function resetRail() {
     if (!railState) return;
