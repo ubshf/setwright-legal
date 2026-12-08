@@ -22,9 +22,9 @@ export function PreferenceChoice({ label, value, options, onChange, displayValue
   function open() {
     const rect = trigger.current.getBoundingClientRect();
     const width = Math.min(256, window.innerWidth - 24);
-    const height = 48 + options.length * 45;
+    const height = Math.min(480, window.innerHeight * 0.56, 60 + options.length * 52);
     const below = rect.bottom + height + 12 <= window.innerHeight;
-    const top = below ? rect.bottom + 5 : Math.max(12, rect.top - height - 5);
+    const top = below ? rect.bottom + 5 : Math.max(12, Math.min(rect.top - height - 5, window.innerHeight - height - 12));
     setPosition({ width, top, left: Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12)) });
   }
 

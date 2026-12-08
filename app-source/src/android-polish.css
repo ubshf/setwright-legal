@@ -394,3 +394,29 @@ html:has(.dashboard-mixed)::-webkit-scrollbar { display: none; }
 }
 .preference-popover button:focus-visible,
 .preference-popover button:active { background: #ffffff19; }
+
+/* Roomier option rows and a bounded, touch-scrollable choice menu. */
+.preference-popover-content {
+  display: grid;
+  gap: 4px;
+  box-sizing: border-box;
+  max-height: min(56dvh, 480px);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+  padding: 10px;
+}
+.preference-popover h3 {
+  position: sticky;
+  top: -10px;
+  z-index: 1;
+  margin: 0;
+  padding: 9px 8px 11px;
+  background: color-mix(in srgb, var(--canvas), var(--ink) 18%);
+}
+.preference-popover-content > button {
+  min-height: 48px;
+  padding: 10px 14px;
+}
