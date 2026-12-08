@@ -1,5 +1,5 @@
 (() => {
-  const BUILD = '2026-12-08-workout3';
+  const BUILD = '2026-12-08-workout4';
   if (!('serviceWorker' in navigator)) return;
   let registration, bar, label, button, checking = false, applying = false;
   const en = () => document.documentElement.lang === 'en' || document.querySelector('h1')?.textContent?.includes('Your');
@@ -23,7 +23,10 @@
   }
   function position() {
     const rest = document.querySelector('.rest-bar');
-    const bottom = rest ? Math.max(12, innerHeight - rest.getBoundingClientRect().top + 12) + 'px' : '';
+    const dock = document.querySelector('.glass-dock');
+    const bottom = rest
+      ? Math.max(12, innerHeight - rest.getBoundingClientRect().top + 12) + 'px'
+      : dock ? '' : 'calc(16px + env(safe-area-inset-bottom, 0px))';
     document.querySelectorAll('body > .setwright-update').forEach(node => {
       if (bottom) node.style.bottom = bottom;
       else node.style.removeProperty('bottom');
@@ -129,7 +132,7 @@
       sessionStorage.setItem('setwright-updated-to', latest);
       location.reload();
     } catch {
-      label.textContent = text('Update noch nicht bereit', 'Update not ready yet');
+      label.textContent = text('Update konnte nicht geladen werden', 'Update failed to load');
       button.disabled = false; applying = false;
     }
   }
