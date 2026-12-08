@@ -1,6 +1,6 @@
 import { PreferenceChoice } from './preference-choice';
 import { accountClient, accountDeletionRequested, useAccount } from './account';
-import { AccountSettings, ProfilePopup } from './profile';
+import { AccountSettings, ProfilePopup, UsernameSetup } from './profile';
 import { Capacitor } from '@capacitor/core';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -286,6 +286,7 @@ function App() {
       onClose={()=>setProfileOpen(false)}
       onSettings={()=>{setProfileOpen(false);go('Einstellungen');}}
       onSave={profile=>setData(current=>({...current,profile}))}/>}
+    <UsernameSetup account={account}/>
     {page!=='Training'&&<nav className="tabbar glass-dock" aria-label="Hauptnavigation" data-dragging={dockOffset!==null} style={{'--dock-slot':dockOffset??dockIndex,'--dock-count':nav.length}}
       onPointerDown={event=>{
         if(!event.isPrimary||event.button!==0)return;
@@ -321,4 +322,3 @@ createRoot(document.getElementById('root')).render(<App/>);
 if (import.meta.env.PROD && !Capacitor.isNativePlatform() && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(error=>console.warn('Offline-Cache:',error));
 }
-

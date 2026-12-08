@@ -60,35 +60,66 @@ const fingerprint = async data => {
 export function useAccount(data, restore) {
   const [user, setUser] = useState(null);
   const [username,setUsername]=useState(null);
+  const [usernameReady,setUsernameReady]=useState(false);
+  const [usernameReadyFor,setUsernameReadyFor]=useState(null);
+  const [usernameError,setUsernameError]=useState('');
 
   async function claimUsername(value) {
     const name=value.trim().toLowerCase();
-    if(!/^[a-z0-9_]{3,24}$/.test(name))throw Error('Nutze 3 bis 24 Buchstaben, Zahlen oder Unterstriche.');
+    if(!/^[a-z0-9_]{3,24}$/.test(name)){
+      const message='Nutze 3 bis 24 Buchstaben, Zahlen oder Unterstriche.';
+      setUsernameError(message);
+      throw Error(message);
+    }
+    setUsernameError('');
     const table=accountClient.from('setwright_usernames');
     const result=username
       ? await table.update({username:name}).eq('user_id',user.id).select('username').single()
       : await table.insert({user_id:user.id,username:name}).select('username').single();
     const { error }=result;
-    if(error?.code==='23505')throw Error('Der Benutzername ist bereits vergeben.');
-    if(error)throw error;
+    if(error?.code==='23505'){
+      const message='Der Benutzername ist bereits vergeben.';
+      setUsernameError(message);
+      throw Error(message);
+    }
+    if(error){
+      const message='Der Benutzername konnte nicht gespeichert werden. Bitte versuche es erneut.';
+      setUsernameError(message);
+      throw Error(message);
+    }
     setUsername(name);
+    setUsernameError('');
   }
 
   useEffect(()=>{
     setUsername(null);
-    if(!user||!accountClient)return;
+    setUsernameError('');
+    setUsernameReadyFor(null);
+    if(!user||!accountClient){setUsernameReady(true);return;}
+    setUsernameReady(false);
     let active=true;
+    const finishLoading=()=>{setUsernameReadyFor(user.id);setUsernameReady(true);};
     async function loadUsername(){
       const table=accountClient.from('setwright_usernames');
       const {data,error}=await table.select('username').eq('user_id',user.id).maybeSingle();
-      if(!active||error)return;
-      if(data){setUsername(data.username);return;}
-      const requested=user.user_metadata?.username;
-      if(!/^[a-z0-9_]{3,24}$/.test(requested??''))return;
-      const result=await table.insert({user_id:user.id,username:requested});
-      if(active&&!result.error)setUsername(requested);
+      if(!active)return;
+      if(error){setUsernameError('Der Benutzername konnte nicht geladen werden. Bitte versuche es erneut.');finishLoading();return;}
+      if(data){setUsername(data.username);finishLoading();return;}
+      const requested=user.user_metadata?.username?.trim().toLowerCase();
+      if(/^[a-z0-9_]{3,24}$/.test(requested??'')){
+        const result=await table.insert({user_id:user.id,username:requested});
+        if(!active)return;
+        if(!result.error){setUsername(requested);finishLoading();return;}
+        setUsernameError(result.error.code==='23505'?'Der Benutzername ist bereits vergeben.':'Der Benutzername konnte nicht gespeichert werden. Bitte wähle ihn erneut.');
+      }
+      if(active)finishLoading();
     }
-    loadUsername().catch(()=>{});
+    loadUsername().catch(()=>{
+      if(active){
+        setUsernameError('Der Benutzername konnte nicht geladen werden. Bitte versuche es erneut.');
+        finishLoading();
+      }
+    });
     return ()=>{active=false;};
   },[user?.id]);
   const [status, setStatus] = useState('');
@@ -223,7 +254,7 @@ export function useAccount(data, restore) {
   }, [data, user?.id, generation]);
 
   return {
-    user, username, claimUsername, status, syncedAt, choice, busy,
+    user, username, usernameReady, usernameReadyFor, usernameError, claimUsername, status, syncedAt, choice, busy,
     sync: kind => run(kind ? { ...choice, kind } : null),
     deleteAccount: async () => {
       if (!user || lock.current) throw Error('Warte, bis die aktuelle Sicherung abgeschlossen ist.');

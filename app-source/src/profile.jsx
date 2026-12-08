@@ -21,6 +21,13 @@ export function Avatar({ profile }) {
 
 const nativePicker=registerPlugin('ProfileImagePicker');
 const useNativePicker=Capacitor.getPlatform()==='android';
+const usernameErrorText=(value,english)=>english?({
+  'Der Benutzername ist bereits vergeben.':'That username is already taken. Please choose another one.',
+  'Nutze 3 bis 24 Buchstaben, Zahlen oder Unterstriche.':'Use 3 to 24 letters, numbers, or underscores.',
+  'Der Benutzername konnte nicht gespeichert werden. Bitte versuche es erneut.':'The username could not be saved. Please try again.',
+  'Der Benutzername konnte nicht geladen werden. Bitte versuche es erneut.':'Your username could not be loaded. Please try again.',
+  'Der Benutzername konnte nicht gespeichert werden. Bitte wähle ihn erneut.':'The username could not be saved. Please choose it again.',
+}[value]??value):value;
 
 const acceptedImages = 'image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,.heic,.heif';
 
@@ -287,7 +294,7 @@ export function AccountSettings({ account, openProfile }) {
         catch(error){setError(error.message);}
       }}>
         <label>Benutzername<input name="username" required pattern="[a-zA-Z0-9_]{3,24}" maxLength={24} defaultValue={account.username??''}/></label>
-        {error&&<p role="alert">{error}</p>}
+        {error&&<p role="alert" className="username-error"><span>{usernameErrorText(error,currentLocale()==='en-US')}</span><button type="button" className="quiet" aria-label={currentLocale()==='en-US'?'Dismiss message':'Meldung schließen'} onClick={()=>setError('')}>×</button></p>}
         <button className="primary full">Speichern</button>
       </form>
     </BottomSheet>}
@@ -304,4 +311,28 @@ export function AccountSettings({ account, openProfile }) {
       <button className="danger full" disabled={account.busy} onClick={async()=>{await account.signOut();setPanel(null);}}>Abmelden</button>
     </BottomSheet>}
   </section>;
+}
+
+export function UsernameSetup({ account }) {
+  const english=currentLocale()==='en-US';
+  const [error,setError]=useState(account.usernameError??'');
+  useEffect(()=>{if(account.usernameError)setError(account.usernameError);},[account.usernameError]);
+  if(!account.user||!account.usernameReady||account.usernameReadyFor!==account.user.id||account.username)return null;
+  const message=usernameErrorText(error,english);
+  const suggested=account.user.user_metadata?.username??'';
+  return <BottomSheet title={english?'Choose your username':'Benutzernamen erstellen'} onClose={()=>{}} dismissible={false} className="username-setup-sheet">
+    <p>{english?'Choose a unique username for your profile. You can change it later in Settings.':'Wähle einen einmaligen Benutzernamen für dein Profil. Du kannst ihn später in den Einstellungen ändern.'}</p>
+    <form className="simple-form" onSubmit={async event=>{
+      event.preventDefault();
+      const fields=new FormData(event.currentTarget);
+      setError('');
+      try{await account.claimUsername(fields.get('username'));}
+      catch(error){setError(error.message);}
+    }}>
+      <label>{english?'Username':'Benutzername'}<input name="username" autoComplete="username" autoFocus required pattern="[a-zA-Z0-9_]{3,24}" maxLength={24} defaultValue={suggested} aria-describedby="username-rules"/></label>
+      <small id="username-rules">{english?'3–24 letters, numbers, or underscores. Usernames are unique.':'3–24 Buchstaben, Zahlen oder Unterstriche. Jeder Name ist nur einmal verfügbar.'}</small>
+      {message&&<p role="alert" className="username-error"><span>{message}</span><button type="button" className="quiet" aria-label={english?'Dismiss message':'Meldung schließen'} onClick={()=>setError('')}>×</button></p>}
+      <button className="primary full" disabled={account.busy}>{english?'Save username':'Benutzernamen speichern'}</button>
+    </form>
+  </BottomSheet>;
 }
