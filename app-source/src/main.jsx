@@ -247,7 +247,7 @@ function App() {
           <PreferenceChoice label="Hintergrund" value={prefs.backdrop} options={[['glow-only','Leuchten'],['dot-fade','Punktnebel']]} onChange={value=>setPref('backdrop',value)}/>
         </section>
         <section className="sheet preferences"><h2>Allgemein</h2>
-          <PreferenceChoice label="Sprache" value={prefs.language??'de'} options={[['de','Deutsch'],['en','English']]} displayValue={prefs.language==='en'?'English':'Deutsch'} onChange={value=>setPref('language',value)}/>
+          <PreferenceChoice label="Sprache" value={prefs.language??'de'} options={[['de','Deutsch'],['en','English']]} displayValue={prefs.language==='en'?'English':'Deutsch'} onChange={value=>{applyLanguage(value);setPref('language',value);}}/>
           <button className="pref-row flat-setting" onClick={()=>setSelection('rest')}>Globale Satzpause <strong>{formatTime(prefs.restSeconds)} <ChevronRight size={16}/></strong></button>
           <PreferenceChoice label="Gewichtseinheit" value={prefs.unit} options={[['kg','Kilogramm (kg)'],['lb','Pfund (lb)']]} displayValue={prefs.unit} onChange={value=>setPref('unit',value)}/>
           <button className="pref-row flat-setting" onClick={()=>setArchive(true)}>Archivierte Trainingspläne <strong>{(data.archivedPlans??[]).length} <ChevronRight size={16}/></strong></button>
@@ -321,3 +321,4 @@ createRoot(document.getElementById('root')).render(<App/>);
 if (import.meta.env.PROD && !Capacitor.isNativePlatform() && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(error=>console.warn('Offline-Cache:',error));
 }
+

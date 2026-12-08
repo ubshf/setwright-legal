@@ -132,7 +132,7 @@ function build(days,assignment,split,targets,equipment,experience,minutes){
     const limit=Math.min(days.length===1?11:10,minutes<=30?4:minutes<=60?6:minutes<=90?8:10,experience==='Einsteiger'?minutes>=120?8:minutes>=90?7:minutes>=60?6:4:10);
     const mandatory=minutes<=30?limit:Math.max(3,limit-1);
     return {id:crypto.randomUUID(),day:weekDays[day],name:blockName(block,experience)+(assignment.filter(value=>value===block).length>1?' '+weekDays[day].slice(0,2):''),detail:splitName(split,experience)+' · '+targets.join(' + '),
-      exercises:list.slice(0,limit).map((name,i)=>{const rx=prescription(name,i,block,days.length,targets);if(experience==='Einsteiger')rx.sets=Math.min(rx.sets,2);const power=powerMove.test(name),mainLift=targets[0]==='Kraft'&&rx.restSeconds>=150;const guidance=power?`Explosivübung: Stoppe den Satz, sobald die Geschwindigkeit nachlässt. Qualität geht vor hoher Wiederholungszahl.`:mainLift?`Kraftfokus: Wähle ein Gewicht, mit dem jede Wiederholung sauber bleibt.`:targets[0]==='Kraftausdauer'?`Kraftausdauer: Führe die Wiederholungen kontrolliert und zügig aus.`:targets.includes('Muskelaufbau')?`Muskelaufbau: Beende den Satz mit etwa 1–3 möglichen Wiederholungen in Reserve.`:'Steigere die Belastung schrittweise und achte auf saubere Ausführung.';const note=`${guidance} ${exercisePurpose(name)}`.trim();return {...newExercise(),name,...rx,note,optional:power&&secondaryPower||i>=mandatory};})};
+      exercises:list.slice(0,limit).map((name,i)=>{const rx=prescription(name,i,block,days.length,targets);if(experience==='Einsteiger')rx.sets=Math.min(rx.sets,2);const power=powerMove.test(name),mainLift=targets[0]==='Kraft'&&rx.restSeconds>=150;const guidance=power?`Explosivübung: Stoppe den Satz, sobald die Geschwindigkeit nachlässt. Qualität geht vor hoher Wiederholungszahl.`:mainLift?`Kraftfokus: Wähle ein Gewicht, mit dem jede Wiederholung sauber bleibt.`:targets[0]==='Kraftausdauer'?`Kraftausdauer: Führe die Wiederholungen kontrolliert und zügig aus.`:targets.includes('Muskelaufbau')?`Muskelaufbau: Beende den Satz mit etwa 1–3 möglichen Wiederholungen in Reserve.`:'Steigere die Belastung schrittweise und achte auf saubere Ausführung.';const note=`${guidance} ${exercisePurpose(name)}`.trim();return {...newExercise(),name,...rx,note:window.SetwrightI18n.t(note),optional:power&&secondaryPower||i>=mandatory};})};
   });
 }
 const optionsByDays=[[],['full'],['fullAB','full','upper','limbs'],['fullABC','mixed','ppl','lifts'],['upper','limbs','power','fullAB','full'],['hybrid','classic','upper','limbs','fullAB'],['ppl','arnold','upper','limbs','classic'],['seven','ppl','upper','limbs']];
@@ -177,3 +177,4 @@ export function PlanWizard({onClose,onManual,onSave}){
     </div>}
   </BottomSheet>;
 }
+
