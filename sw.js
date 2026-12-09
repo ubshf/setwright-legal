@@ -1,7 +1,7 @@
 
-const cache = "satzwerk-shell-4a80811a54476fa7";
-const build = "2026-12-09-workout9";
-const files = ["./","./assets/index-BV6nfhVh.js","./assets/heic-to-BsVkHjeZ.js","./assets/web-C9Z7bSbm.js","./assets/web-CGG6HH-H.js","./assets/web-DG5yQZNk.js","./assets/web-DmUc5hOY.js","./assets/index-ChL_QsHO.css","./app-update-v3.css","./app-update-v3.js","./editor-interactions-v1.css","./editor-interactions-v1.js","./editor-polish-v1.css","./hotfix.css","./i18n-complete-v1.js","./manifest.webmanifest","./privacy-en.html","./privacy.html","./setwright.svg","./stats-dropdown-v1.css","./terms-en.html","./terms.html","./ui-polish.css","./version.json"];
+const cache = "satzwerk-shell-9a79131618c41fba";
+const build = "2026-12-09-workout10";
+const files = ["./","./assets/index-DU5YGUx4.js","./assets/heic-to-CxpsIVLa.js","./assets/web-B9I5OVja.js","./assets/web-BWiJ4DTU.js","./assets/web-CRnjX8o2.js","./assets/web-Dopu5htV.js","./assets/index-B21BQSPD.css","./app-update-v3.css","./app-update-v3.js","./editor-interactions-v1.css","./editor-interactions-v1.js","./editor-polish-v1.css","./hotfix.css","./i18n-complete-v1.js","./manifest.webmanifest","./privacy-en.html","./privacy.html","./setwright.svg","./stats-dropdown-v1.css","./terms-en.html","./terms.html","./ui-polish.css","./version.json"];
 self.addEventListener('install', event => event.waitUntil(caches.open(cache).then(store =>
   store.addAll(files.map(file => new Request(file, { cache: 'reload' })))
 )));
