@@ -15,7 +15,7 @@ grant select,insert,delete on public.social_friends_test to authenticated;grant 
 create table public.social_posts_test(id uuid primary key default gen_random_uuid(),author uuid not null references public.social_profiles_test on delete cascade,kind text not null check(kind in('message','workout')),body jsonb not null,created_at timestamptz not null default now(),check(octet_length(body::text)<=100000));
 create index social_posts_test_author on public.social_posts_test(author);
 alter table public.social_posts_test enable row level security;
-create policy posts_read on public.social_posts_test for select to authenticated using(author=(select auth.uid()) or exists(select 1 from public.social_friends_test f where f.status='accepted' and (select auth.uid()) in(f.sender,f.recipient) and author in(f.sender,f.recipient)));
+create policy posts_read on public.social_posts_test for select to authenticated using(kind='message' or author=(select auth.uid()) or exists(select 1 from public.social_friends_test f where f.status='accepted' and (select auth.uid()) in(f.sender,f.recipient) and author in(f.sender,f.recipient)));
 create policy posts_insert on public.social_posts_test for insert to authenticated with check(author=(select auth.uid()));
 create policy posts_update on public.social_posts_test for update to authenticated using(author=(select auth.uid())) with check(author=(select auth.uid()));
 create policy posts_delete on public.social_posts_test for delete to authenticated using(author=(select auth.uid()));
