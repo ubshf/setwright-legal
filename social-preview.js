@@ -29,7 +29,8 @@
     back:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6M9 12h11"/></svg>',
     trash:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg>',
     close:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>',
-    settings:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1 1.1.9-1.6 2.8-1.4-.5-.2.1a7.8 7.8 0 0 1-1.4.8l-.2.1-.2 1.5h-3.2l-.2-1.5-.2-.1a7.8 7.8 0 0 1-1.4-.8l-.2-.1-1.4.5-1.6-2.8 1.1-.9.1-.2a7.4 7.4 0 0 1 0-1.6l-.1-.2-1.1-.9 1.6-2.8 1.4.5.2-.1a7.8 7.8 0 0 1 1.4-.8l.2-.1.2-1.5h3.2l.2 1.5.2.1a7.8 7.8 0 0 1 1.4.8l.2.1 1.4-.5 1.6 2.8-1.1.9-.1.2a7.4 7.4 0 0 1 0 1.6Z"/></svg>',
+    settings:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg>',
+    plus:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
   }[name]);
   const esc = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const getPerson = id => SAMPLE_PEOPLE.find(item=>item.id===id);
@@ -121,8 +122,9 @@
     const level=state.shareSets?'sets':state.shareExercises?'exercises':'basic';
     const detail=own&&state.shareExercises?`<div class="sp-card-detail">${exerciseDetail(workout,level)}</div>`:'';
     const id=String(workout.id||'sample');
-    const reactions=Object.values(state.reactions?.[id]||{}).filter(Boolean),groups=[...new Set(reactions)].map(emoji=>`<button class="sp-reaction-badge ${state.reactions?.[id]?.you===emoji?'is-yours':''}" data-reaction-open="${esc(id)}" aria-label="${emoji}, ${reactions.filter(value=>value===emoji).length} Reaktionen">${emoji}<span>${reactions.filter(value=>value===emoji).length}</span></button>`).join('');
-    return `<article class="sp-card sp-feed-card" data-feed-card="${esc(id)}"><div class="sp-card-head">${profileButton(person,'sp-feed-profile')}<span class="sp-chip">${own?'Du':'Freund'}</span><small>${esc(workout.at||'')}</small></div><div class="sp-workout-open"><span class="sp-workout-name">${esc(workout.name||'Training')}</span>${summary}${detail}<button class="sp-detail-link" data-workout="${esc(id)}">Details ${icon('back')}</button></div>${(own?state.shareProgress:true)?progressChart(own?getHistory().slice(0,5):null):''}<div class="sp-reaction-area" data-reaction-area>${groups}<div class="sp-reaction-picker" data-reaction-picker hidden>${['💪','👏','🔥','❤️','🙌','⚡'].map(emoji=>`<button type="button" data-reaction="${emoji}" data-id="${esc(id)}" aria-label="Reagieren mit ${emoji}">${emoji}</button>`).join('')}</div></div></article>`;
+    const reactions=Object.values(state.reactions?.[id]||{}).filter(Boolean),groups=[...new Set(reactions)].map(emoji=>`<button class="sp-reaction-badge ${state.reactions?.[id]?.you===emoji?'is-yours':''}" ${state.reactions?.[id]?.you===emoji?`data-own-reaction="${esc(id)}"`:''} aria-label="${emoji}, ${reactions.filter(value=>value===emoji).length} Reaktionen">${emoji}<span>${reactions.filter(value=>value===emoji).length}</span></button>`).join('');
+    const presets=['💪','👏','🔥','❤️','🙌'].map(emoji=>`<button type="button" data-reaction="${emoji}" data-id="${esc(id)}" aria-label="Reagieren mit ${emoji}">${emoji}</button>`).join('');
+    return `<article class="sp-card sp-feed-card" data-feed-card="${esc(id)}"><div class="sp-card-head">${profileButton(person,'sp-feed-profile')}<span class="sp-chip">${own?'Du':'Freund'}</span><small>${esc(workout.at||'')}</small></div><div class="sp-workout-open"><span class="sp-workout-name">${esc(workout.name||'Training')}</span>${summary}${detail}<button class="sp-detail-link" data-workout="${esc(id)}">Details ${icon('back')}</button></div>${(own?state.shareProgress:true)?progressChart(own?getHistory().slice(0,5):null):''}<div class="sp-reaction-area" data-reaction-area>${groups}<div class="sp-reaction-picker" data-reaction-picker hidden>${presets}<label class="sp-emoji-add" aria-label="Eigenes Emoji hinzufügen">${icon('plus')}<input type="text" inputmode="text" enterkeyhint="done" maxlength="32" autocomplete="off" data-custom-emoji="${esc(id)}" aria-label="Emoji eingeben"></label></div></div></article>`;
   }
   function renderRequests(){
     const incoming=state.incoming.map(getPerson).filter(Boolean),outgoing=state.outgoing.map(getPerson).filter(Boolean);
@@ -141,7 +143,7 @@
   function render(){
     if(!root||root.hidden)return;
     const tabs=[['feed','Feed','activity'],['friends','Freunde','users'],['find','Finden','search'],['sharing','Einstellungen','settings']];
-    root.innerHTML=`<div class="sp-content"><header class="sp-heading"><h1>Social</h1></header><nav class="sp-tabs" role="tablist" aria-label="Social-Navigation">${tabs.map(([id,label,ico])=>`<button data-view="${id}" aria-selected="${view===id}">${icon(ico)}<span>${label}</span>${id==='requests'&&state.incoming.length?`<b class="sp-count">${state.incoming.length}</b>`:''}</button>`).join('')}</nav>${renderBody()}</div>${modal?renderModal():''}`;
+    root.innerHTML=`<div class="sp-content"><header class="screen-title dashboard-title sp-heading"><h1>Social</h1></header><nav class="sp-tabs" role="tablist" aria-label="Social-Navigation">${tabs.map(([id,label,ico])=>`<button data-view="${id}" aria-selected="${view===id}">${icon(ico)}<span>${label}</span>${id==='requests'&&state.incoming.length?`<b class="sp-count">${state.incoming.length}</b>`:''}</button>`).join('')}</nav>${renderBody()}</div>${modal?renderModal():''}`;
     bindEvents();updateDock();
   }
   function renderModal(){
@@ -153,7 +155,9 @@
       content=`<div class="sp-workout-summary">${summaryLine(data,stats,data.id==='sample-mara-upper'?true:state.shareDuration)}</div>${data.id==='sample-mara-upper'?'<p class="sp-modal-subtitle">Oberkörper · heute</p>':''}${exerciseDetail(data,level)}${data.id==='sample-mara-upper'?progressChart():state.shareProgress?progressChart(getHistory().slice(0,5)):''}`;
     }else if(type==='profile'){
       const person=data;title=person.name;
-      content=`<div class="sp-profile-banner sp-banner-${esc(person.banner)}"></div><div class="sp-profile-card"><span class="sp-avatar sp-profile-avatar sp-${esc(person.banner)}">${esc(person.name.slice(0,1).toUpperCase())}</span><h2>${esc(person.name)}</h2><p class="sp-handle">@${esc(person.handle)} · ${esc(person.focus)}</p><p class="sp-bio">${esc(person.bio)}</p>${person.status?`<div class="sp-status">${esc(person.status)}</div>`:''}${state.friends.includes(person.id)?'<span class="sp-chip">Freund</span>':state.outgoing.includes(person.id)?'<span class="sp-pending">Anfrage gesendet</span>':`<button class="sp-accept sp-profile-add" data-action="add" data-id="${esc(person.id)}">${icon('users')} Freund hinzufügen</button>`}</div>`;
+      const isFriend=state.friends.includes(person.id),isPending=state.outgoing.includes(person.id);
+      const action=isFriend?'<span class="sp-profile-action is-friend">Freund</span>':isPending?'<button class="sp-profile-action is-pending" disabled>Anfrage gesendet</button>':`<button class="sp-profile-action" data-action="add" data-id="${esc(person.id)}">${icon('users')} Freund hinzufügen</button>`;
+      content=`<div class="sp-profile-banner sp-banner-${esc(person.banner)}"></div><div class="sp-profile-card"><div class="sp-profile-topline"><div class="sp-profile-avatar-anchor"><span class="sp-avatar sp-profile-avatar sp-${esc(person.banner)}">${esc(person.name.slice(0,1).toUpperCase())}</span>${person.status?`<span class="profile-status sp-profile-status">${esc(person.status)}</span>`:''}</div>${action}</div><h2>${esc(person.name)}</h2><p class="sp-handle">@${esc(person.handle)} · ${esc(person.focus)}</p><p class="sp-bio">${esc(person.bio)}</p></div>`;
       return `<div class="sp-modal-backdrop sp-profile-backdrop" data-modal-backdrop><section class="sp-profile-dialog" role="dialog" aria-modal="true" aria-label="Profil von ${esc(title)}"><button class="sp-profile-close" data-modal-close aria-label="Schließen">${icon('close')}</button><div class="sp-profile-scroll">${content}</div></section></div>`;
     }else if(type==='remove'){
       title='Freund entfernen?';content=`<p>${esc(data.name)} wird aus deiner Freundesliste entfernt.</p><div class="sp-modal-actions"><button class="sp-secondary" data-modal-close>Abbrechen</button><button class="sp-danger" data-action="remove-confirm" data-id="${esc(data.id)}">Entfernen</button></div>`;
@@ -190,7 +194,7 @@
     root.querySelectorAll('[data-feed-card]').forEach(card=>{
       let timer=null,held=false;
       card.addEventListener('pointerdown',event=>{
-        if(event.target.closest('button,a,input'))return;
+        if(event.target.closest('button:not(.sp-reaction-badge),a,input'))return;
         held=false;timer=setTimeout(()=>{held=true;card.querySelector('.sp-reaction-picker')?.removeAttribute('hidden');},480);
       });
       card.addEventListener('contextmenu',event=>{if(held)event.preventDefault();});
@@ -202,9 +206,21 @@
       if(entry.you===button.dataset.reaction)delete entry.you;else entry.you=button.dataset.reaction;
       reactions[button.dataset.id]=entry;save({reactions});
     }));
-    root.querySelectorAll('[data-reaction-open]').forEach(button=>button.addEventListener('click',event=>{
-      event.stopPropagation();const picker=button.closest('.sp-reaction-area')?.querySelector('.sp-reaction-picker');if(picker)picker.hidden=!picker.hidden;
+    root.querySelectorAll('[data-own-reaction]').forEach(button=>button.addEventListener('click',event=>{
+      event.stopPropagation();const reactions={...(state.reactions||{})},entry={...(reactions[button.dataset.ownReaction]||{})};delete entry.you;reactions[button.dataset.ownReaction]=entry;save({reactions});
     }));
+    root.querySelectorAll('[data-custom-emoji]').forEach(input=>{
+      let timer=null;
+      input.addEventListener('input',()=>{
+        clearTimeout(timer);timer=setTimeout(()=>{
+          const value=input.value.trim();if(!value)return;
+          const parts=typeof Intl.Segmenter==='function'?[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(value)].map(item=>item.segment):Array.from(value);
+          if(parts.length!==1||!/[\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(value))return;
+          const reactions={...(state.reactions||{})},entry={...(reactions[input.dataset.customEmoji]||{}),you:value};reactions[input.dataset.customEmoji]=entry;save({reactions});
+        },180);
+      });
+      input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();input.blur();}});
+    });
     root.querySelector('[data-sheet-handle]')?.addEventListener('pointerdown',event=>{event.currentTarget.setPointerCapture(event.pointerId);event.currentTarget.dataset.startY=String(event.clientY);});
     root.querySelector('[data-sheet-handle]')?.addEventListener('pointerup',event=>{const delta=event.clientY-Number(event.currentTarget.dataset.startY||event.clientY);if(delta>60)closeModal();else event.currentTarget.closest('.sp-sheet').style.removeProperty('--sheet-drag');});
     root.querySelector('[data-sheet-handle]')?.addEventListener('pointermove',event=>{if(event.currentTarget.hasPointerCapture(event.pointerId)){const delta=Math.max(0,event.clientY-Number(event.currentTarget.dataset.startY||event.clientY));event.currentTarget.closest('.sp-sheet').style.setProperty('--sheet-drag',`${delta}px`);}});
@@ -218,6 +234,7 @@
     root.onkeydown=event=>{if(event.key==='Escape'&&modal)closeModal();};
   }
   document.addEventListener('click',event=>{if(event.target.closest('nav.tabbar.glass-dock [data-dock-tab]:not([data-social-tab])'))hide();},true);
+  document.addEventListener('pointerdown',event=>{if(!event.target.closest('.sp-reaction-area'))root?.querySelectorAll('.sp-reaction-picker:not([hidden])').forEach(picker=>picker.hidden=true);},true);
   const observer=new MutationObserver(()=>{if(ensureUI()&&!root.hidden&&appMain.hidden!==true)appMain.hidden=true;});
   observer.observe(document.documentElement,{childList:true,subtree:true});
   const start=()=>ensureUI();if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
