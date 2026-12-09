@@ -3,9 +3,9 @@
 nav.tabbar.glass-dock { grid-template-columns:repeat(4,minmax(0,1fr)) !important; }
 nav.tabbar.glass-dock [data-social-tab] svg { width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round; }
 /* The app backdrop veil sits above the dock in the Social preview; let the dock glass render itself. */
-:root:has(.social-preview-screen:not([hidden])):after { display:none !important; content:none !important; }
+
 .social-preview-screen {
-  position:fixed; z-index:20; inset:0 0 calc(78px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom))) 0;
+  position:fixed; z-index:20; inset:0;
   overflow-y:auto; overscroll-behavior:contain; box-sizing:border-box;
   padding:calc(22px + env(safe-area-inset-top,0px)) 16px 26px;
   color:var(--ink,#f3f7fa);
@@ -180,3 +180,22 @@ nav.tabbar.glass-dock [data-social-tab] svg { width:23px;height:23px;fill:none;s
 .sp-modal-actions button { flex:1; padding:12px; border:1px solid rgba(191,220,234,.2); border-radius:14px; color:#e9f0f3; background:rgba(167,206,222,.1); font:inherit; }
 .sp-modal-actions .sp-danger { border-color:#c4515e66;background:#963b46;color:white; }
 @media (min-width:700px) { .social-preview-screen { padding-top:22px; } .sp-card { padding:21px; } .sp-modal-backdrop:not(.sp-profile-backdrop) { align-items:center; padding:5vh 18px; } .sp-sheet { border-bottom:1px solid rgba(196,225,236,.26); border-radius:30px; } }
+
+/* Social uses the app's existing .screen-title, .circle and glass-dock styles. */
+.social-preview-screen { overflow-x:hidden; }
+.social-preview-screen .sp-content { width:min(554px,100%);padding-bottom:210px; }
+.social-preview-screen .sp-heading h1 { font-size:clamp(35px,8.5vw,47px);font-weight:620;letter-spacing:-.065em; }
+.social-preview-screen .sp-square-button { background:var(--glass);border-radius:17px;box-shadow:inset 0 1px 0 #ffffff60,0 5px 13px #0002; }
+.sp-composer { bottom:max(calc(90px + env(safe-area-inset-bottom,0px)),calc(var(--social-keyboard,0px) + 8px));width:min(554px,calc(100% - 32px)); }
+.sp-composer textarea { font-size:16px;line-height:22px;max-height:67px; }
+.sp-composer button { align-self:flex-end; }
+.sp-scroll-top { bottom:calc(174px + env(safe-area-inset-bottom,0px)); }
+.sp-message { display:flex;align-items:flex-end;gap:8px;margin:14px 0; }
+.sp-message-own { flex-direction:row-reverse; }
+.sp-message .sp-avatar { width:34px;height:34px;flex-basis:34px;border-radius:12px;overflow:hidden; }
+.sp-message .sp-avatar img { width:100%;height:100%;object-fit:cover; }
+.sp-message-bubble { max-width:calc(100% - 48px);min-width:80px;padding:10px 13px;border:1px solid var(--line);border-radius:17px 17px 17px 3px;background:var(--glass); }
+.sp-message-own .sp-message-bubble { border-radius:17px 17px 3px 17px;background:color-mix(in srgb,var(--accent) 15%,var(--canvas)); }
+.sp-message-bubble small { display:block;margin-bottom:4px;color:var(--accent);font-size:11px; }
+.sp-message-bubble p { white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;margin:0; }
+.social-preview-screen .sp-square-button { background:linear-gradient(145deg,#e1f3f42c,#15232d80);box-shadow:inset 0 1px 0 #ffffff42,0 5px 13px #0000001f; }

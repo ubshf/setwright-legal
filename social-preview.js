@@ -102,15 +102,22 @@
     if(!dock||!appMain)return false;
     if(!dock.querySelector('[data-social-tab]')){
       const button=document.createElement('button'); button.type='button';button.dataset.socialTab='true';button.dataset.dockTab='Social';button.setAttribute('aria-label','Social');button.title='Social';button.innerHTML=icon('group');
-      ['pointerdown','pointermove','pointerup'].forEach(type=>button.addEventListener(type,event=>event.stopPropagation()));
+
       button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();if(root?.hidden)show();else go('feed');});
       dock.querySelector('[data-dock-tab]')?.after(button);
     }
     if(!root){root=document.createElement('section');root.className='social-preview-screen';root.hidden=true;root.setAttribute('aria-label','Social');root.addEventListener('scroll',()=>root.classList.toggle('has-scrolled',root.scrollTop>120),{passive:true});document.body.append(root);}
-    updateDock(); return true;
+    installDockGesture();updateDock(); return true;
+  }
+  function installDockGesture(){
+    if(dock.dataset.socialGesture)return;dock.dataset.socialGesture='true';let gesture=null;
+    dock.addEventListener('pointerdown',event=>{if(!event.isPrimary||event.button!==0)return;event.stopPropagation();gesture={x:event.clientX,y:event.clientY,id:event.pointerId,dragged:false};},true);
+    dock.addEventListener('pointermove',event=>{if(!gesture||gesture.id!==event.pointerId)return;event.stopPropagation();if(Math.hypot(event.clientX-gesture.x,event.clientY-gesture.y)<9&&!gesture.dragged)return;gesture.dragged=true;dock.setPointerCapture(event.pointerId);dock.dataset.dragging='true';const buttons=[...dock.querySelectorAll('[data-dock-tab]')],first=buttons[0].getBoundingClientRect(),last=buttons.at(-1).getBoundingClientRect(),vertical=last.top>first.top+10;const ratio=vertical?(event.clientY-first.top-first.height/2)/(last.top-first.top):(event.clientX-first.left-first.width/2)/(last.left-first.left);dock.style.setProperty('--dock-slot',String(Math.max(0,Math.min(buttons.length-1,ratio*(buttons.length-1)))));},true);
+    dock.addEventListener('pointerup',event=>{if(!gesture)return;event.stopPropagation();const dragged=gesture.dragged;gesture=null;dock.dataset.dragging='false';if(dragged){const target=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-dock-tab]');if(target)target.click();}updateDock();},true);
+    dock.addEventListener('pointercancel',()=>{gesture=null;dock.dataset.dragging='false';updateDock();},true);
   }
   function updateDock(){
-    if(!dock||!root)return;
+    if(!dock||!root||dock.dataset.dragging==='true')return;
     dock.style.setProperty('--dock-count','4');dock.style.setProperty('--lens-size','calc((100% - 14px) / 4)');dock.style.gridTemplateColumns='repeat(4,minmax(0,1fr))';
     const socialOn=!root.hidden,native=[...dock.querySelectorAll('[data-dock-tab]:not([data-social-tab])')],current=native.findIndex(button=>button.getAttribute('aria-current')==='page');
     dock.style.setProperty('--dock-slot',socialOn?'1':String(current<1?0:current+1));
@@ -148,12 +155,17 @@
   function render(){
     if(!root||root.hidden)return;
     const tabs=[['feed','Feed','activity'],['friends','Freunde','users'],['find','Finden','search'],['sharing','Einstellungen','settings']];
-    root.innerHTML=`<div class="sp-content"><header class="screen-title dashboard-title sp-heading"><h1>Social</h1><nav class="sp-square-nav" aria-label="Social-Navigation">${tabs.map(([id,label,ico])=>`<button class="sp-square-button ${view===id?'is-active':''}" data-view="${id}" aria-label="${label}" aria-current="${view===id?'page':'false'}">${icon(ico)}</button>`).join('')}</nav></header>${renderBody()}${view==='feed'?renderMessages():''}</div><button class="sp-scroll-top" data-scroll-top aria-label="Nach oben scrollen">${icon('down')}</button>${view==='feed'?renderComposer():''}${modal?renderModal():''}`;
+    root.innerHTML=`<div class="sp-content"><header class="screen-title dashboard-title sp-heading"><h1>Social</h1><nav class="sp-square-nav" aria-label="Social-Navigation">${tabs.map(([id,label,ico])=>`<button class="circle sp-square-button ${view===id?'is-active':''}" data-view="${id}" aria-label="${label}" aria-current="${view===id?'page':'false'}">${icon(ico)}</button>`).join('')}</nav></header>${renderBody()}${view==='feed'?renderMessages():''}</div><button class="sp-scroll-top" data-scroll-top aria-label="Nach oben scrollen">${icon('down')}</button>${view==='feed'?renderComposer():''}${modal?renderModal():''}`;
     root.classList.toggle('has-scrolled',root.scrollTop>120);
     bindEvents();updateDock();
   }
-  function renderMessages(){return (state.messages||[]).map(message=>`<article class="sp-card sp-message-card"><div class="sp-message-head"><span class="sp-avatar">${esc(message.name.slice(0,1).toUpperCase())}</span><span><strong>${esc(message.name)}</strong><small>@${esc(message.handle)}</small></span></div><p>${esc(message.text).replace(/\n/g,'<br>')}</p></article>`).join('');}
-  function renderComposer(){let profile={name:'Du',handle:'dein_profil',avatar:''};try{const data=JSON.parse(localStorage.getItem('satzwerk-v2')||'{}');const p=data.profile||data.user||{};profile={...profile,name:p.name||p.displayName||profile.name,handle:String(p.username||p.handle||profile.handle).replace(/^@/,''),avatar:p.avatar||p.photoURL||''};}catch{}return `<form class="sp-composer" data-composer><span class="sp-avatar">${profile.avatar?`<img src="${esc(profile.avatar)}" alt="">`:esc(profile.name.slice(0,1).toUpperCase())}</span><div class="sp-composer-copy"><small>${esc(profile.handle)}</small><textarea rows="1" placeholder="Nachricht schreiben…" aria-label="Nachricht schreiben" data-message-input></textarea></div><button type="submit" data-send-message disabled aria-label="Nachricht senden">${icon('send')}</button></form>`;}
+  function ownProfile(){let p={};try{p=JSON.parse(localStorage.getItem('satzwerk-v2')||'{}').profile||{};}catch{}const trigger=document.querySelector('.profile-trigger');return {name:p.name||p.displayName||'Du',handle:String(p.username||p.handle||p.name||'dein_profil').replace(/^@/,''),avatar:p.avatar||trigger?.querySelector('img')?.src||''};}
+  const avatarHTML=person=>person.avatar?`<img src="${esc(person.avatar)}" alt="">`:esc((person.name||'?').slice(0,1).toUpperCase());
+  function renderMessages(){return (state.messages||[]).map(message=>`<article class="sp-message ${message.authorId&&message.authorId!=='self'?'':'sp-message-own'}"><span class="sp-avatar">${avatarHTML(message)}</span><div class="sp-message-bubble"><small>@${esc(message.handle)}</small><p>${esc(message.text)}</p></div></article>`).join('');}
+  function renderComposer(){const profile=ownProfile();return `<form class="sp-composer" data-composer><span class="sp-avatar">${avatarHTML(profile)}</span><div class="sp-composer-copy"><small>@${esc(profile.handle)}</small><textarea rows="1" placeholder="Nachricht schreiben…" aria-label="Nachricht schreiben" data-message-input></textarea></div><button type="submit" data-send-message disabled aria-label="Nachricht senden">${icon('send')}</button></form>`;}
+  function alignKeyboard(){const viewport=window.visualViewport;const input=root?.querySelector('[data-message-input]');const focused=document.activeElement===input;const keyboard=focused&&viewport?Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop):0;root?.style.setProperty('--social-keyboard',`${keyboard}px`);}
+  window.visualViewport?.addEventListener('resize',alignKeyboard);
+  window.visualViewport?.addEventListener('scroll',alignKeyboard);
   function renderModal(){
     const {type,data}=modal;
     let title='',content='';
@@ -237,8 +249,9 @@
     root.querySelector('[data-sheet-handle]')?.addEventListener('pointerup',event=>{const delta=event.clientY-Number(event.currentTarget.dataset.startY||event.clientY);if(delta>60)closeModal();else event.currentTarget.closest('.sp-sheet').style.removeProperty('--sheet-drag');});
     root.querySelector('[data-sheet-handle]')?.addEventListener('pointermove',event=>{if(event.currentTarget.hasPointerCapture(event.pointerId)){const delta=Math.max(0,event.clientY-Number(event.currentTarget.dataset.startY||event.clientY));event.currentTarget.closest('.sp-sheet').style.setProperty('--sheet-drag',`${delta}px`);}});
     root.querySelector('[data-scroll-top]')?.addEventListener('click',()=>root.scrollTo({top:0,behavior:'smooth'}));
-    root.querySelector('[data-composer]')?.addEventListener('submit',event=>{event.preventDefault();const input=root.querySelector('[data-message-input]'),text=input?.value.trim();if(!text)return;let profile={name:'Du',handle:'dein_profil'};try{const p=JSON.parse(localStorage.getItem('satzwerk-v2')||'{}').profile||{};profile={name:p.name||p.displayName||profile.name,handle:String(p.username||p.handle||profile.handle).replace(/^@/,'')};}catch{}save({messages:[...(state.messages||[]),{id:`message-${Date.now()}`,...profile,text,at:new Date().toISOString()}]});});
-    const messageInput=root.querySelector('[data-message-input]'),sendButton=root.querySelector('[data-send-message]');messageInput?.addEventListener('input',()=>{if(sendButton)sendButton.disabled=!messageInput.value.trim();messageInput.style.height='auto';messageInput.style.height=`${Math.min(messageInput.scrollHeight,96)}px`;});
+    root.querySelector('[data-composer]')?.addEventListener('submit',event=>{event.preventDefault();const input=root.querySelector('[data-message-input]'),text=input?.value.trim();if(!text)return;save({messages:[...(state.messages||[]),{id:`message-${Date.now()}`,authorId:'self',...ownProfile(),text,at:new Date().toISOString()}]});});
+    const messageInput=root.querySelector('[data-message-input]'),sendButton=root.querySelector('[data-send-message]');messageInput?.addEventListener('input',()=>{if(sendButton)sendButton.disabled=!messageInput.value.trim();messageInput.style.height='auto';messageInput.style.height=`${Math.min(messageInput.scrollHeight,67)}px`;});
+    messageInput?.addEventListener('focus',()=>{alignKeyboard();setTimeout(alignKeyboard,300);});messageInput?.addEventListener('blur',()=>root.style.setProperty('--social-keyboard','0px'));
     root.querySelectorAll('[data-swipe-row]').forEach(row=>{
       let startX=0,startY=0;
       row.style.touchAction='pan-y';
