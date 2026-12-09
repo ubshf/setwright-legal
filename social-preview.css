@@ -1,4 +1,6 @@
 .social-preview-screen[hidden] { display: none !important; }
+.app-main[hidden] { display: none !important; }
+nav.tabbar.glass-dock { z-index: 90 !important; }
 .social-preview-screen {
   position: fixed; z-index: 20; inset: 0;
   overflow: auto; overscroll-behavior: contain;
@@ -19,7 +21,7 @@
 .sp-preview-badge,.sp-chip,.sp-pending { border:1px solid rgba(201,226,238,.22); border-radius:999px; padding:7px 10px; color:#b9e3ed; font-size:11px; font-weight:750; white-space:nowrap; }
 .sp-notice { margin-bottom:16px; padding:13px 15px; border:1px solid rgba(178,215,230,.16); border-radius:16px; background:rgba(206,232,244,.07); color:#c2d1d8; font-size:13px; line-height:1.45; }
 .sp-tabs { display:flex; gap:8px; overflow-x:auto; padding:0 1px 5px; margin-bottom:14px; scrollbar-width:none; }
-.sp-tabs button { display:flex; align-items:center; gap:7px; flex:none; border:1px solid rgba(191,220,234,.18); border-radius:999px; background:rgba(167,206,222,.08); color:#d7e5eb; padding:10px 13px; font:600 14px inherit; cursor:pointer; }
+.sp-tabs button { display:flex; align-items:center; gap:7px; flex:none; border:1px solid rgba(191,220,234,.18); border-radius:999px; background:rgba(167,206,222,.08); color:#d7e5eb; padding:10px 13px; font-family:inherit; font-size:14px; font-weight:600; cursor:pointer; }
 .sp-tabs button[aria-selected="true"] { background:rgba(167,224,237,.2); border-color:rgba(185,230,240,.42); color:white; }
 .sp-tabs svg,.sp-stats svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .sp-tabs b { min-width:19px; padding:2px 6px; border-radius:20px; background:rgba(189,220,233,.16); font-size:12px; text-align:center; }
@@ -49,7 +51,7 @@
 .sp-actions { display:flex; gap:7px; }
 .sp-search { display:flex; align-items:center; gap:10px; height:48px; margin:14px 0; padding:0 13px; border:1px solid rgba(191,220,234,.22); border-radius:15px; background:rgba(5,12,18,.38); }
 .sp-search svg { width:18px; height:18px; stroke:currentColor; fill:none; }
-.sp-search input { width:100%; min-width:0; border:0; outline:0; background:transparent; color:inherit; font:16px inherit; }
+.sp-search input { width:100%; min-width:0; border:0; outline:0; background:transparent; color:inherit; font-family:inherit; font-size:16px; }
 .sp-toggle { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:15px 0; border-top:1px solid rgba(191,220,234,.13); }
 .sp-toggle span { display:grid; gap:4px; }
 .sp-toggle small { color:#aebdc6; }
