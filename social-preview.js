@@ -1,0 +1,294 @@
+(() => {
+  const STATE_KEY = 'setwright-social-preview-v1';
+  const SAMPLE_PEOPLE = [
+    { id:'mara', name:'Mara', handle:'mara_moves', focus:'Krafttraining', bio:'Konstanz schlägt Motivation.', status:'Heute: Oberkörper', banner:'fjord' },
+    { id:'jonas', name:'Jonas', handle:'jonas_lifts', focus:'Powerlifting', bio:'Stark werden, Schritt für Schritt.', status:'Auf dem Weg zum nächsten PR', banner:'amber' },
+    { id:'lena', name:'Lena', handle:'lena_strong', focus:'3× pro Woche', bio:'Training und Alltag in Balance.', status:'Beine erledigt ✓', banner:'violet' },
+    { id:'kim', name:'Kim', handle:'kimtraining', focus:'Fitness & Mobility', bio:'Bewegen, lernen, wiederholen.', status:'Mobility am Abend', banner:'forest' },
+    { id:'sam', name:'Sam', handle:'sam_sets', focus:'Krafttraining', bio:'Ein Satz nach dem anderen.', status:'Ready for the next set', banner:'amber' },
+  ];
+  const DEFAULTS = { friends:[], incoming:[], outgoing:[], shareWorkouts:true, shareExercises:false, shareSets:false, shareDuration:true, shareProgress:true, reactions:{}, messages:[], settingsVersion:2 };
+  let state;
+  try {
+    const stored=JSON.parse(localStorage.getItem(STATE_KEY)||'{}');
+    state={...DEFAULTS,...stored,friends:[],incoming:[],outgoing:[],messages:[],reactions:{}};
+    if(stored.settingsVersion!==2)state={...state,shareWorkouts:true,shareExercises:false,shareSets:false,shareDuration:true,shareProgress:true,settingsVersion:2};
+  }
+  catch { state={...DEFAULTS}; }
+  let keyboardLayout=null,searchTimer=null,searchSequence=0,refreshSequence=0,sendingMessage=false,composerDraft='',pendingMessageId=null;
+  let people=[],remotePosts=[],sessionUser=null,serverError='',editingMessage=null;
+  let view='feed', modal=null, returnView='feed', dock, appMain, root;
+
+  const icon = name => ({
+    activity:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>',
+    users:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6m3-3h-6"/></svg>',
+    group:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm6-6.5a4 4 0 0 1 0 7.7M18 15h.5a3.5 3.5 0 0 1 3.5 3.5V21"/></svg>',
+    request:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM19 8v6m3-3h-6"/></svg>',
+    search:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>',
+    share:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.7 6.8-4.4m-6.8 7 6.8 4.1"/></svg>',
+    clock:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    lift:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16M3 8v8m18-12v16m3-12v8M6 12h16"/></svg>',
+    back:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6M9 12h11"/></svg>',
+    trash:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg>',
+    close:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>',
+    settings:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg>',
+    plus:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    down:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-7-7 7 7 7-7"/></svg>',
+    send:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>',
+  }[name]);
+  const esc = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const getPerson = id => people.find(item=>item.id===id)||SAMPLE_PEOPLE.find(item=>item.id===id);
+  const shortStatus = value => { const original=String(value||'').trim(),words=original.split(/\s+/);let result='';for(let word of words){if(!result&&Array.from(word).length>24)word=`${Array.from(word).slice(0,21).join('')}…`;const next=result?`${result} ${word}`:word;if(Array.from(next).length>48)break;result=next;}return result===original?result:`${result||Array.from(words[0]||'').slice(0,21).join('')}…`; };
+  const save = patch => {state={...state,...patch};const {shareWorkouts,shareExercises,shareSets,shareDuration,shareProgress,settingsVersion}=state;localStorage.setItem(STATE_KEY,JSON.stringify({shareWorkouts,shareExercises,shareSets,shareDuration,shareProgress,settingsVersion}));render();if('reactions' in patch)syncReactions(patch.reactions).catch(showServerError);if('shareWorkouts' in patch||'shareExercises' in patch||'shareSets' in patch||'shareDuration' in patch)publishWorkout().then(refreshSocial).catch(showServerError);};
+  const getHistory = () => { try { const data=JSON.parse(localStorage.getItem('satzwerk-v2')||'{}'); return Array.isArray(data.history)?data.history:[]; } catch { return []; } };
+  const getRows = ex => [ex?.rows,ex?.entries,ex?.setEntries,Array.isArray(ex?.sets)?ex.sets:null].find(Array.isArray)||[];
+  const getSetCount = ex => { const rows=getRows(ex); return rows.length||Number(ex?.sets)||0; };
+  const getWorkoutStats = workout => {
+    const exercises=Array.isArray(workout?.exercises)?workout.exercises:[];
+    const sets=exercises.reduce((sum,ex)=>sum+getSetCount(ex),0);
+    const volume=exercises.reduce((sum,ex)=>sum+getRows(ex).reduce((subtotal,row)=>subtotal+(Number(row?.kg??row?.weight)||0)*(Number(row?.reps)||0),0),0);
+    return { exercises:exercises.length,sets,volume };
+  };
+  const timeLabel = seconds => { const min=Math.max(1,Math.round((Number(seconds)||0)/60)); return min>=60?`${Math.floor(min/60)} h ${min%60} min`:`${min} Min.`; };
+  const openModal = (type,data,from=view) => { modal={type,data}; returnView=from; render(); };
+  const closeModal = () => { modal=null; render(); };
+  const go = next => { modal=null; view=next; render(); };
+  const profileButton = (person,cls='') => `<button type="button" class="sp-profile-trigger ${cls}" data-profile="${esc(person.id)}"><span class="sp-avatar sp-${esc(person.banner)}">${person.avatar?`<img class="profile-avatar-image" src="${esc(person.avatar)}" alt="">`:esc(person.name.slice(0,1).toUpperCase())}</span><span class="sp-person-copy"><strong>${esc(person.name)}</strong><small>@${esc(person.handle)}${person.focus?` · ${esc(person.focus)}`:''}</small></span></button>`;
+  const actions = (id,kind) => kind==='find'
+    ? `<button class="sp-accept" data-action="add" data-id="${esc(id)}" aria-label="Freundschaftsanfrage senden">+</button>`
+    : kind==='request'
+      ? `<span class="sp-actions"><button class="sp-accept" data-action="accept" data-id="${esc(id)}" aria-label="Annehmen">✓</button><button class="sp-icon-btn" data-action="decline" data-id="${esc(id)}" aria-label="Ablehnen">×</button></span>`
+      : `<button class="sp-swipe-trash" data-action="remove-open" data-id="${esc(id)}" aria-label="Freund entfernen">${icon('trash')}</button>`;
+  const profileRow = (person,kind) => `<div class="sp-swipe-wrap" data-friend-row="${esc(person.id)}"><article class="sp-person" data-swipe-row="${esc(person.id)}">${profileButton(person)}${actions(person.id,kind)}</article></div>`;
+  const summaryLine = (workout,stats,showDuration=state.shareDuration) => `<div class="sp-stats"><span>${icon('lift')} ${stats.exercises} Übungen</span>${showDuration?`<span>${icon('clock')} ${timeLabel(workout.durationSeconds??workout.duration)}</span>`:''}<span>${stats.sets} Sätze</span>${stats.volume?`<span>${Math.round(stats.volume).toLocaleString('de-DE')} kg Volumen</span>`:''}</div>`;
+  const exerciseDetail = (workout,level=state.shareSets?'sets':state.shareExercises?'exercises':'basic') => {
+    if(level==='basic')return '<p class="sp-muted">Übungsdetails werden nicht geteilt.</p>';
+    const exercises=Array.isArray(workout?.exercises)?workout.exercises:[];
+    if(!exercises.length)return '<p class="sp-muted">Für dieses Training sind keine Übungsdetails gespeichert.</p>';
+    return `<div class="sp-exercise-list">${exercises.map((ex,index)=>{
+      const rows=getRows(ex),n=getSetCount(ex);
+      const sets=level==='sets'&&rows.length?`<ul class="sp-set-list">${rows.map((row,i)=>`<li><span>Satz ${i+1}</span><strong>${esc(row.kg??row.weight??'–')} kg · ${esc(row.reps??'–')} Wdh.</strong></li>`).join('')}</ul>`:'';
+      return `<article class="sp-exercise"><div><strong>${esc(ex.name||`Übung ${index+1}`)}</strong><small>${level==='sets'?`${n} Sätze · Gewicht und Wiederholungen`:`${n} Sätze`}</small></div>${sets}</article>`;
+    }).join('')}</div>`;
+  };
+  const sampleWorkout = { id:'sample-mara-upper', name:'Oberkörper', durationSeconds:2880, at:'vor 2 Stunden', exercises:[
+    {name:'Bankdrücken',sets:[{kg:55,reps:8},{kg:55,reps:8},{kg:52.5,reps:9}]},
+    {name:'Rudern',sets:[{kg:45,reps:10},{kg:45,reps:10},{kg:45,reps:9}]},
+    {name:'Schulterdrücken',sets:[{kg:25,reps:10},{kg:25,reps:9},{kg:22.5,reps:10}]},
+    {name:'Lat Pulldown',sets:[{kg:50,reps:10},{kg:50,reps:10},{kg:50,reps:9}]},
+    {name:'Hammer Curls',sets:[{kg:12.5,reps:12},{kg:12.5,reps:11},{kg:10,reps:12}]},
+    {name:'Face Pulls',sets:[{kg:20,reps:15}]},
+  ]};
+  const progressChart = (history=null) => {
+    if(!Array.isArray(history))return '<div class="sp-chart"><div class="sp-chart-title"><strong>Kraftverlauf</strong><small>Letzte 5 Trainings · Bankdrücken</small></div><svg viewBox="0 0 300 120" role="img" aria-label="Kraftverlauf"><path class="sp-chart-grid" d="M32 20H292M32 50H292M32 80H292"/><text x="0" y="23">60</text><text x="0" y="53">50</text><text x="0" y="83">40</text><path class="sp-chart-line" d="M36 82 100 70 164 75 228 49 288 28"/><circle cx="36" cy="82" r="4"/><circle cx="100" cy="70" r="4"/><circle cx="164" cy="75" r="4"/><circle cx="228" cy="49" r="4"/><circle cx="288" cy="28" r="4"/></svg><div class="sp-chart-labels"><span>Ältestes bis neuestes</span><strong>+12,5 kg</strong></div></div>';
+    const recent=history.slice(0,5).reverse();
+    const target=[...recent].reverse().flatMap(workout=>workout.exercises||[]).find(ex=>getRows(ex).some(row=>Number(row.kg??row.weight)>0));
+    if(!target)return '<div class="sp-chart sp-muted">Für den Kraftverlauf fehlen gespeicherte Gewichte.</div>';
+    const exerciseName=String(target.name||'Übung');
+    const points=recent.map((workout,index)=>{
+      const ex=(workout.exercises||[]).find(item=>String(item.name||'').trim().toLowerCase()===exerciseName.trim().toLowerCase());
+      const weights=getRows(ex).map(row=>Number(row.kg??row.weight)).filter(Number.isFinite);
+      return weights.length?{index,value:Math.max(...weights)}:null;
+    }).filter(Boolean);
+    if(points.length<2)return '<div class="sp-chart sp-muted">Für den Kraftverlauf werden zwei Trainings mit '+esc(exerciseName)+' benötigt.</div>';
+    const min=Math.min(...points.map(point=>point.value)),max=Math.max(...points.map(point=>point.value)),span=Math.max(1,max-min);
+    const coords=points.map((point,index)=>({x:24+(points.length===1?0:index*262/(points.length-1)),y:82-(point.value-min)/span*58}));
+    const path=coords.map((point,index)=>`${index?'L':'M'}${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' ');
+    const dots=coords.map(point=>`<circle cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="3"/>`).join('');
+    const change=points.at(-1).value-points[0].value,delta=`${change>0?'+':''}${change.toLocaleString('de-DE',{maximumFractionDigits:1})} kg`;
+    return `<div class="sp-chart"><div class="sp-chart-title"><strong>Kraftverlauf</strong><small>Letzte ${points.length} Trainings · ${esc(exerciseName)}</small></div><svg viewBox="0 0 300 108" role="img" aria-label="Kraftverlauf für ${esc(exerciseName)}"><path class="sp-chart-grid" d="M20 24H292M20 53H292M20 82H292"/><path class="sp-chart-line" d="${path}"/>${dots}</svg><div class="sp-chart-labels"><span>Ältestes bis neuestes</span><strong>${delta}</strong></div></div>`;
+  };
+
+  function ensureUI(){
+    dock=document.querySelector('nav.tabbar.glass-dock'); appMain=document.querySelector('main.app-main');
+    if(!dock||!appMain)return false;
+    if(!dock.querySelector('[data-social-tab]')){
+      const button=document.createElement('button'); button.type='button';button.dataset.socialTab='true';button.dataset.dockTab='Social';button.setAttribute('aria-label','Social');button.title='Social';button.innerHTML=icon('group');
+
+      button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();if(root?.hidden)show();else go('feed');});
+      dock.querySelector('[data-dock-tab]')?.after(button);
+    }
+    if(!root){root=document.createElement('section');root.className='social-preview-screen';root.hidden=true;root.setAttribute('aria-label','Social');root.addEventListener('scroll',()=>root.classList.toggle('has-scrolled',root.scrollTop>120),{passive:true});document.body.append(root);}
+    installDockGesture();updateDock(); return true;
+  }
+  function installDockGesture(){
+    if(dock.dataset.socialGesture)return;dock.dataset.socialGesture='true';let gesture=null;
+    dock.addEventListener('pointerdown',event=>{if(!event.isPrimary||event.button!==0)return;event.stopPropagation();gesture={x:event.clientX,y:event.clientY,id:event.pointerId,dragged:false};},true);
+    dock.addEventListener('pointermove',event=>{if(!gesture||gesture.id!==event.pointerId)return;event.stopPropagation();if(Math.hypot(event.clientX-gesture.x,event.clientY-gesture.y)<9&&!gesture.dragged)return;gesture.dragged=true;dock.setPointerCapture(event.pointerId);dock.dataset.dragging='true';const buttons=[...dock.querySelectorAll('[data-dock-tab]')],first=buttons[0].getBoundingClientRect(),last=buttons.at(-1).getBoundingClientRect(),vertical=last.top>first.top+10;const ratio=vertical?(event.clientY-first.top-first.height/2)/(last.top-first.top):(event.clientX-first.left-first.width/2)/(last.left-first.left);dock.style.setProperty('--dock-slot',String(Math.max(0,Math.min(buttons.length-1,ratio*(buttons.length-1)))));},true);
+    dock.addEventListener('pointerup',event=>{if(!gesture)return;event.stopPropagation();const dragged=gesture.dragged;gesture=null;dock.dataset.dragging='false';if(dragged){const target=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-dock-tab]');if(target)target.click();}updateDock();},true);
+    dock.addEventListener('pointercancel',()=>{gesture=null;dock.dataset.dragging='false';updateDock();},true);
+  }
+  function updateDock(){
+    if(!dock||!root||dock.dataset.dragging==='true')return;
+    dock.style.setProperty('--dock-count','4');dock.style.setProperty('--lens-size','calc((100% - 14px) / 4)');dock.style.gridTemplateColumns='repeat(4,minmax(0,1fr))';
+    const socialOn=!root.hidden,native=[...dock.querySelectorAll('[data-dock-tab]:not([data-social-tab])')],current=native.findIndex(button=>button.getAttribute('aria-current')==='page');
+    dock.style.setProperty('--dock-slot',socialOn?'1':String(current<1?0:current+1));
+    const buttons=[...dock.querySelectorAll('[data-dock-tab]')],box=dock.getBoundingClientRect(),first=buttons[0]?.getBoundingClientRect(),second=buttons[1]?.getBoundingClientRect(),lens=dock.querySelector('.dock-lens');if(first&&second&&lens){const vertical=second.top>first.top+10;lens.style.left=(first.left-box.left-dock.clientLeft)+'px';lens.style.top=(first.top-box.top-dock.clientTop)+'px';lens.style.bottom='auto';lens.style.width=first.width+'px';lens.style.height=first.height+'px';lens.style.transform=vertical?'translateY(calc(var(--dock-slot) * '+(second.top-first.top)+'px))':'translateX(calc(var(--dock-slot) * '+(second.left-first.left)+'px))';}
+    dock.querySelectorAll('[data-dock-tab]').forEach(button=>{const selected=button.hasAttribute('data-social-tab')?socialOn:(!socialOn&&button.getAttribute('aria-current')==='page');if(selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
+  }
+  function show(){if(!ensureUI())return;root.hidden=false;appMain.hidden=true;updateDock();render();refreshSocial().then(publishWorkout).then(()=>refreshSocial()).catch(showServerError);}
+  function hide(){releaseKeyboard();if(root&&!root.hidden){root.hidden=true;if(appMain)appMain.hidden=false;updateDock();requestAnimationFrame(()=>requestAnimationFrame(updateDock));}}
+
+  function postTime(value){const time=Date.parse(value);if(!Number.isFinite(time))return value||'';const minutes=Math.max(0,Math.floor((Date.now()-time)/60000));return minutes<1?'gerade eben':minutes<60?`vor ${minutes} Min.`:minutes<1440?`vor ${Math.floor(minutes/60)} Std.`:new Date(time).toLocaleDateString('de-DE');}
+  function makeFeedCard(person,workout,own=false){
+    const stats=getWorkoutStats(workout);
+    const summary=summaryLine(workout,stats,own?state.shareDuration:true);
+    const level=state.shareSets?'sets':state.shareExercises?'exercises':'basic';
+    const detail=own&&state.shareExercises?`<div class="sp-card-detail">${exerciseDetail(workout,level)}</div>`:'';
+    const id=String(workout.id||'sample');
+    const reactions=Object.values(state.reactions?.[id]||{}).filter(Boolean),groups=[...new Set(reactions)].map(emoji=>{const count=reactions.filter(value=>value===emoji).length;return `<button class="sp-reaction-badge ${state.reactions?.[id]?.you===emoji?'is-yours':''}" data-badge-emoji="${esc(emoji)}" data-id="${esc(id)}" aria-label="${emoji}${count>1?`, ${count} Reaktionen`:''}">${emoji}${count>1?`<span>${count}</span>`:''}</button>`;}).join('');
+    const presets=['💪','👏','🔥','❤️','🙌'].map(emoji=>`<button type="button" data-reaction="${emoji}" data-id="${esc(id)}" aria-label="Reagieren mit ${emoji}">${emoji}</button>`).join('');
+    return `<article class="sp-card sp-feed-card" data-feed-card="${esc(id)}"><div class="sp-card-head">${profileButton(person,'sp-feed-profile')}<span class="sp-chip">${person.id===sessionUser?'Du':'Freund'}</span><small>${esc(postTime(workout.at))}</small></div><div class="sp-workout-open"><span class="sp-workout-name">${esc(workout.name||'Training')}</span>${summary}${detail}<button class="sp-detail-link" data-workout="${esc(id)}">Details ${icon('back')}</button></div><div class="sp-reaction-area" data-reaction-area>${groups}<div class="sp-reaction-picker" data-reaction-picker hidden>${presets}<label class="sp-emoji-add" aria-label="Eigenes Emoji hinzufügen">${icon('plus')}<input type="text" inputmode="text" enterkeyhint="done" maxlength="32" autocomplete="off" data-custom-emoji="${esc(id)}" aria-label="Emoji eingeben"></label></div></div></article>`;
+  }
+  function renderRequests(){
+    const incoming=state.incoming.map(getPerson).filter(Boolean),outgoing=state.outgoing.map(getPerson).filter(Boolean);
+    const outgoingRows=outgoing.map(person=>`<div class="sp-person">${profileButton(person)}<button class="sp-pending sp-pending-button" data-action="withdraw" data-id="${esc(person.id)}">Ausstehend · Zurückziehen</button></div>`).join('');
+    const incomingRows=incoming.map(person=>profileRow(person,'request')).join('');
+    return `<div class="sp-request-tabs" role="tablist"><button data-request-view="incoming" aria-selected="${(modal.requestView||'incoming')==='incoming'}">Anfragen <b>${incoming.length}</b></button><button data-request-view="outgoing" aria-selected="${modal.requestView==='outgoing'}">Gesendet <b>${outgoing.length}</b></button></div><section class="sp-request-list">${modal.requestView==='outgoing'?(outgoingRows||'<p class="sp-empty">Keine offenen gesendeten Anfragen.</p>'):(incomingRows||'<p class="sp-empty">Keine offenen Anfragen.</p>')}</section>`;
+  }
+  function renderBody(){
+    const friends=state.friends.map(getPerson).filter(Boolean);
+    const candidates=people.filter(person=>person.id!==sessionUser&&![...state.friends,...state.incoming,...state.outgoing].includes(person.id));
+    const history=state.shareWorkouts?getHistory().slice(0,1):[];
+    if(view==='feed')return `<section class="sp-stack">${serverError?`<p class="sp-empty" role="status">${esc(serverError)}</p>`:''}${!sessionUser?'<p class="sp-empty">Melde dich über dein Profil an, um Social zu nutzen.</p>':''}${remotePosts.map(post=>post.kind==='workout'?makeFeedCard(getPerson(post.author),{...post.body,id:post.id,at:post.created_at},post.author===sessionUser):renderMessages(post.id)).join('')}</section>`;
+    if(view==='friends')return `<section class="sp-card"><h2>Freunde</h2><button class="sp-requests-link sp-requests-top" data-open-requests>${icon('request')} Anfragen${state.incoming.length?`<span>${state.incoming.length}</span>`:''}</button>${friends.length?friends.map(person=>profileRow(person,'friend')).join(''):'<p class="sp-empty">Noch keine Freunde.</p>'}</section>`;
+    if(view==='find')return `<section class="sp-card"><h2>Freunde finden</h2><label class="sp-search">${icon('search')}<input type="search" placeholder="Name oder @Benutzername" aria-label="Name oder Benutzername suchen"></label><div class="sp-results">${candidates.map(person=>profileRow(person,'find')).join('')}</div><p class="sp-empty sp-no-results" hidden>Keine passenden Profile.</p></section>`;
+    if(view==='sharing')return `<section class="sp-card sp-sharing"><h2>Social-Einstellungen</h2><p>Du legst fest, welche Trainingsdaten bestätigte Freunde sehen.</p><div class="sp-setting-block"><strong>Training teilen</strong><label class="sp-toggle"><span><strong>Workouts teilen</strong><small>Dein letztes abgeschlossenes Training im Feed.</small></span><input type="checkbox" data-pref="shareWorkouts" ${state.shareWorkouts?'checked':''}></label></div><div class="sp-setting-block"><div><strong>Workout-Details</strong><small>Mehr Details bauen auf der Übersicht auf.</small></div><div class="sp-detail-choices" role="group" aria-label="Geteilte Workout-Details"><button data-detail="overview" aria-pressed="${state.shareWorkouts}" ${!state.shareWorkouts?'disabled':''}><strong>Übersicht</strong><small>Name, Übungen, Sätze und Volumen</small></button><button data-detail="exercises" aria-pressed="${state.shareExercises}" ${!state.shareWorkouts?'disabled':''}><strong>Übungen</strong><small>Zusätzlich Übungsnamen und Satzanzahl</small></button><button data-detail="sets" aria-pressed="${state.shareSets}" ${!state.shareExercises?'disabled':''}><strong>Sätze und Gewichte</strong><small>Zusätzlich Wiederholungen und Gewicht je Satz</small></button></div></div><label class="sp-toggle"><span><strong>Trainingsdauer anzeigen</strong></span><input type="checkbox" data-pref="shareDuration" ${state.shareDuration?'checked':''}></label><label class="sp-toggle"><span><strong>Kraftverlauf teilen</strong><small>Steigerung aus höchstens fünf Trainings.</small></span><input type="checkbox" data-pref="shareProgress" ${state.shareProgress?'checked':''}></label></section>`;
+    return '';
+  }
+  function render(){
+    if(!root||root.hidden)return;
+    const existingInput=root.querySelector('[data-message-input]');if(existingInput)composerDraft=existingInput.value;releaseKeyboard();
+    const tabs=[['feed','Feed','activity'],['friends','Freunde','users'],['find','Finden','search'],['sharing','Einstellungen','settings']];
+    root.innerHTML=`<div class="sp-content"><header class="screen-title dashboard-title sp-heading"><h1>Social</h1><nav class="sp-square-nav" aria-label="Social-Navigation">${tabs.map(([id,label,ico])=>`<button class="circle sp-square-button ${view===id?'is-active':''}" data-view="${id}" aria-label="${label}" aria-current="${view===id?'page':'false'}">${icon(ico)}</button>`).join('')}</nav></header>${renderBody()}</div><button class="circle sp-scroll-top" data-scroll-top aria-label="Nach oben scrollen">${icon('down')}</button>${view==='feed'?renderComposer():''}${modal?renderModal():''}`;
+    root.classList.toggle('has-scrolled',root.scrollTop>120);
+    bindEvents();updateDock();const input=root.querySelector('[data-message-input]');if(input){input.value=composerDraft;input.dispatchEvent(new Event('input'));}requestAnimationFrame(updateFloatingControls);
+  }
+  function ownProfile(){let p={};try{p=JSON.parse(localStorage.getItem('satzwerk-v2')||'{}').profile||{};}catch{}const trigger=document.querySelector('.profile-trigger');return {name:p.name||p.displayName||'Du',handle:String(p.username||p.handle||p.name||'dein_profil').replace(/^@/,''),avatar:p.avatar||trigger?.querySelector('img')?.src||''};}
+  const avatarHTML=person=>person.avatar?`<img src="${esc(person.avatar)}" alt="">`:esc((person.name||'?').slice(0,1).toUpperCase());
+  function renderMessages(id){return (state.messages||[]).filter(message=>!id||message.id===id).map(message=>`<article class="sp-message ${message.authorId===sessionUser?'sp-message-own':''}" data-message-id="${esc(message.id)}"><button class="sp-avatar" data-profile="${esc(message.authorId)}">${avatarHTML(message)}</button><div class="sp-message-bubble"><button class="sp-message-author" data-profile="${esc(message.authorId)}">@${esc(message.handle)}</button><p>${esc(message.text)}</p></div></article>`).join('');}
+  function renderComposer(){if(!sessionUser)return `<div class="sp-composer sp-login-composer"><button type="button" data-social-login>Zum Schreiben anmelden</button></div>`;return `<form class="sp-composer" data-composer><textarea rows="1" maxlength="4000" inputmode="text" placeholder="Nachricht schreiben…" aria-label="Nachricht schreiben" data-message-input></textarea><button type="submit" data-send-message disabled aria-label="Nachricht senden">${icon('send')}</button></form>`;}
+  function updateFloatingControls(){if(!root||root.hidden)return;const anchor=root.querySelector('[data-composer]')||dock;if(!anchor)return;const rootRect=root.getBoundingClientRect(),anchorRect=anchor.getBoundingClientRect();root.style.setProperty('--social-scroll-button-bottom',`${Math.max(12,rootRect.bottom-anchorRect.top+12)}px`);}
+  window.addEventListener('resize',()=>requestAnimationFrame(updateFloatingControls));
+  function holdKeyboardLayout(){if(keyboardLayout)return;keyboardLayout={height:window.innerHeight,scrollY:window.scrollY,rootScroll:root.scrollTop,bodyStyle:document.body.getAttribute('style')};root.style.height=keyboardLayout.height+'px';root.style.bottom='auto';document.body.style.position='fixed';document.body.style.width='100%';document.body.style.top='0px';document.documentElement.classList.add('social-keyboard-open');}
+  function releaseKeyboard(){if(!keyboardLayout)return;const layout=keyboardLayout;keyboardLayout=null;root.style.setProperty('--social-keyboard','0px');root.style.removeProperty('height');root.style.removeProperty('bottom');root.style.removeProperty('transform');if(layout.bodyStyle===null)document.body.removeAttribute('style');else document.body.setAttribute('style',layout.bodyStyle);document.documentElement.classList.remove('social-keyboard-open','social-keyboard-visible');window.scrollTo(0,layout.scrollY);root.scrollTop=layout.rootScroll;requestAnimationFrame(updateFloatingControls);}
+  function alignKeyboard(){const viewport=window.visualViewport;if(!keyboardLayout||document.activeElement!==root?.querySelector('[data-message-input]'))return;const offset=viewport?.offsetTop||0;const keyboard=Math.max(0,keyboardLayout.height-(viewport?.height||window.innerHeight)-offset);document.documentElement.classList.toggle('social-keyboard-visible',keyboard>100);root.style.setProperty('--social-keyboard',`${keyboard}px`);root.style.transform=`translateY(${offset}px)`;requestAnimationFrame(updateFloatingControls);if(window.scrollY)window.scrollTo(0,0);root.scrollTop=keyboardLayout.rootScroll;}
+  window.visualViewport?.addEventListener('resize',alignKeyboard);
+  window.visualViewport?.addEventListener('scroll',alignKeyboard);
+  function renderModal(){
+    const {type,data}=modal;
+    let title='',content='';
+    if(type==='message'){title='Nachricht';content=`<div class="sp-modal-actions"><button data-message-edit="${esc(data.id)}">Bearbeiten</button><button class="sp-danger" data-message-delete="${esc(data.id)}">Löschen</button></div>`;}else if(type==='workout'){
+      title=data.name||'Training';const stats=getWorkoutStats(data);
+      const level=data.id==='sample-mara-upper'?'sets':state.shareSets?'sets':state.shareExercises?'exercises':'basic';
+      content=`<div class="sp-workout-summary">${summaryLine(data,stats,data.id==='sample-mara-upper'?true:state.shareDuration)}</div>${data.id==='sample-mara-upper'?'<p class="sp-modal-subtitle">Oberkörper · heute</p>':''}${exerciseDetail(data,level)}${''}`;
+    }else if(type==='profile'){
+      const person=data;title=person.name;
+      const isFriend=state.friends.includes(person.id),isPending=state.outgoing.includes(person.id);
+      const action=person.id===sessionUser?'':isFriend?'<span class="sp-profile-action is-friend">Freund</span>':isPending?`<button class="sp-profile-action is-pending" data-action="withdraw" data-id="${esc(person.id)}">Anfrage gesendet</button>`:`<button class="sp-profile-action" data-action="add" data-id="${esc(person.id)}">${icon('users')} Freund hinzufügen</button>`;
+      content=`<div class="sp-profile-banner sp-banner-${esc(person.banner)}"></div><div class="sp-profile-card"><div class="sp-profile-topline"><div class="sp-profile-avatar-anchor"><span class="sp-avatar sp-profile-avatar sp-${esc(person.banner)}">${person.avatar?`<img class="profile-avatar-image" src="${esc(person.avatar)}" alt="">`:esc(person.name.slice(0,1).toUpperCase())}</span>${person.status?`<span class="profile-status sp-profile-status">${esc(shortStatus(person.status))}</span>`:''}</div>${action}</div><h2>${esc(person.name)}</h2><p class="sp-handle">@${esc(person.handle)}${person.focus?` · ${esc(person.focus)}`:''}</p><p class="sp-bio">${esc(person.bio)}</p></div>`;
+      return `<div class="sp-modal-backdrop sp-profile-backdrop" data-modal-backdrop><section class="sp-profile-dialog" role="dialog" aria-modal="true" aria-label="Profil von ${esc(title)}"><button class="sp-profile-close" data-modal-close aria-label="Schließen">${icon('close')}</button><div class="sp-profile-scroll">${content}</div></section></div>`;
+    }else if(type==='remove'){
+      title='Freund entfernen?';content=`<p>${esc(data.name)} wird aus deiner Freundesliste entfernt.</p><div class="sp-modal-actions"><button class="sp-secondary" data-modal-close>Abbrechen</button><button class="sp-danger" data-action="remove-confirm" data-id="${esc(data.id)}">Entfernen</button></div>`;
+    }else if(type==='requests'){
+      title='Anfragen';content=renderRequests();
+    }
+    const isRequests=type==='requests';
+    return `<div class="sp-modal-backdrop" data-modal-backdrop><section class="sp-sheet ${isRequests?'sp-requests-sheet':type==='message'||type==='remove'?'sp-compact-sheet':''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sp-sheet-handle" data-sheet-handle aria-label="Nach unten ziehen zum Schließen"><i></i></div><header class="sp-sheet-head"><button class="circle sp-back" data-modal-close aria-label="Schließen">${icon('down')}</button><h2>${esc(title)}</h2><span class="sp-close-placeholder" aria-hidden="true"></span></header><div class="sp-sheet-scroll">${content}</div></section></div>`;
+  }
+  function bindEvents(){
+    root.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>go(button.dataset.view)));
+    root.querySelectorAll('[data-profile]').forEach(button=>button.addEventListener('click',()=>{const p=getPerson(button.dataset.profile);if(p)openModal('profile',p,view);}));
+    root.querySelectorAll('[data-workout]').forEach(button=>button.addEventListener('click',()=>openModal('workout',remotePosts.find(item=>item.id===button.dataset.workout)?.body||getHistory().find(item=>item.id===button.dataset.workout)||{},view)));
+    root.querySelector('[data-open-requests]')?.addEventListener('click',()=>openModal('requests',null,view));
+    root.querySelectorAll('[data-request-view]').forEach(button=>button.addEventListener('click',()=>{modal.requestView=button.dataset.requestView;render();}));
+    root.querySelectorAll('[data-action]').forEach(button=>button.addEventListener('click',event=>{
+      event.stopPropagation();const id=button.dataset.id;friendAction(button.dataset.action,id).catch(showServerError);return;
+      if(button.dataset.action==='add')save({outgoing:[...new Set([...state.outgoing,id])]});
+      if(button.dataset.action==='accept')save({incoming:state.incoming.filter(value=>value!==id),friends:[...new Set([...state.friends,id])]});
+      if(button.dataset.action==='decline')save({incoming:state.incoming.filter(value=>value!==id)});
+      if(button.dataset.action==='withdraw')save({outgoing:state.outgoing.filter(value=>value!==id)});
+      if(button.dataset.action==='remove-open')openModal('remove',getPerson(id),view);
+      if(button.dataset.action==='remove-confirm'){save({friends:state.friends.filter(value=>value!==id)});modal=null;render();}
+    }));
+    root.querySelectorAll('[data-pref]').forEach(input=>input.addEventListener('change',()=>{
+      if(input.dataset.pref==='shareWorkouts'&&!input.checked)save({shareWorkouts:false,shareExercises:false,shareSets:false});
+      else save({[input.dataset.pref]:input.checked});
+    }));
+    root.querySelectorAll('[data-detail]').forEach(button=>button.addEventListener('click',()=>{
+      if(button.disabled)return;
+      if(button.dataset.detail==='exercises')save({shareExercises:!state.shareExercises,shareSets:state.shareExercises?false:state.shareSets});
+      if(button.dataset.detail==='sets')save({shareSets:!state.shareSets});
+    }));
+    const search=root.querySelector('input[type="search"]');search?.addEventListener('input',()=>{clearTimeout(searchTimer);const sequence=++searchSequence;searchTimer=setTimeout(()=>searchPeople(search.value,sequence).catch(showServerError),200);});
+    root.querySelectorAll('[data-modal-close]').forEach(button=>button.addEventListener('click',closeModal));
+    root.querySelector('[data-modal-backdrop]')?.addEventListener('click',event=>{if(event.target===event.currentTarget)closeModal();});
+    root.querySelectorAll('[data-feed-card]').forEach(card=>{
+      let timer=null,held=false;
+      card.addEventListener('pointerdown',event=>{
+        if(event.target.closest('button:not(.sp-reaction-badge),a,input'))return;
+        held=false;timer=setTimeout(()=>{held=true;card.querySelector('.sp-reaction-picker')?.removeAttribute('hidden');},480);
+      });
+      card.addEventListener('contextmenu',event=>{if(held)event.preventDefault();});
+      ['pointerup','pointercancel','pointerleave'].forEach(type=>card.addEventListener(type,()=>clearTimeout(timer)));
+      card.addEventListener('click',event=>{if(held){event.preventDefault();event.stopPropagation();held=false;}},true);
+    });
+    root.querySelectorAll('[data-reaction]').forEach(button=>button.addEventListener('click',event=>{
+      event.stopPropagation();const reactions={...(state.reactions||{})},entry={...(reactions[button.dataset.id]||{})};
+      if(entry.you===button.dataset.reaction)delete entry.you;else entry.you=button.dataset.reaction;
+      reactions[button.dataset.id]=entry;save({reactions});
+    }));
+    root.querySelectorAll('[data-own-reaction]').forEach(button=>button.addEventListener('click',event=>{
+      event.stopPropagation();const reactions={...(state.reactions||{})},entry={...(reactions[button.dataset.ownReaction]||{})};delete entry.you;reactions[button.dataset.ownReaction]=entry;save({reactions});
+    }));
+    root.querySelectorAll('[data-badge-emoji]').forEach(button=>button.addEventListener('click',event=>{event.stopPropagation();const reactions={...(state.reactions||{})},entry={...(reactions[button.dataset.id]||{})};if(entry.you===button.dataset.badgeEmoji)delete entry.you;else entry.you=button.dataset.badgeEmoji;reactions[button.dataset.id]=entry;save({reactions});}));
+    root.querySelectorAll('[data-custom-emoji]').forEach(input=>{
+      let timer=null;
+      input.addEventListener('input',()=>{
+        clearTimeout(timer);timer=setTimeout(()=>{
+          const value=input.value.trim();if(!value)return;
+          const parts=typeof Intl.Segmenter==='function'?[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(value)].map(item=>item.segment):Array.from(value);
+          if(parts.length!==1||!/[\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(value))return;
+          const reactions={...(state.reactions||{})},entry={...(reactions[input.dataset.customEmoji]||{}),you:value};reactions[input.dataset.customEmoji]=entry;save({reactions});
+        },180);
+      });
+      input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();input.blur();}});
+    });
+    root.querySelector('[data-sheet-handle]')?.addEventListener('pointerdown',event=>{event.currentTarget.setPointerCapture(event.pointerId);event.currentTarget.dataset.startY=String(event.clientY);});
+    root.querySelector('[data-sheet-handle]')?.addEventListener('pointerup',event=>{const delta=event.clientY-Number(event.currentTarget.dataset.startY||event.clientY);if(delta>60)closeModal();else event.currentTarget.closest('.sp-sheet').style.removeProperty('--sheet-drag');});
+    root.querySelector('[data-sheet-handle]')?.addEventListener('pointermove',event=>{if(event.currentTarget.hasPointerCapture(event.pointerId)){const delta=Math.max(0,event.clientY-Number(event.currentTarget.dataset.startY||event.clientY));event.currentTarget.closest('.sp-sheet').style.setProperty('--sheet-drag',`${delta}px`);}});
+    root.querySelector('[data-scroll-top]')?.addEventListener('click',()=>root.scrollTo({top:0,behavior:'smooth'}));
+    root.querySelector('[data-social-login]')?.addEventListener('click',()=>{hide();document.querySelector('.profile-trigger')?.click();});
+    root.querySelector('[data-send-message]')?.addEventListener('pointerdown',event=>event.preventDefault());
+    root.querySelector('[data-composer]')?.addEventListener('submit',async event=>{event.preventDefault();const input=root.querySelector('[data-message-input]'),text=input?.value.trim();if(!text||sendingMessage)return;sendingMessage=true;const button=root.querySelector('[data-send-message]');button.disabled=true;try{if(editingMessage)await api(`social_posts_test?id=eq.${editingMessage}`,'PATCH',{body:{text}});else await api('social_posts_test','POST',{id:pendingMessageId??(pendingMessageId=crypto.randomUUID()),author:sessionUser,kind:'message',body:{text}});editingMessage=null;pendingMessageId=null;composerDraft='';input.value='';input.blur();releaseKeyboard();await refreshSocial(true);root.scrollTo({top:0,behavior:'smooth'});}catch(error){showServerError(error);if(input.isConnected)button.disabled=!input.value.trim();}finally{sendingMessage=false;}});
+    root.querySelectorAll('[data-message-id]').forEach(card=>{let timer,x,y;card.addEventListener('pointerdown',event=>{x=event.clientX;y=event.clientY;const message=state.messages.find(m=>m.id===card.dataset.messageId);if(message?.authorId===sessionUser)timer=setTimeout(()=>openModal('message',message),500);});card.addEventListener('pointermove',event=>{if(Math.hypot(event.clientX-x,event.clientY-y)>10)clearTimeout(timer);});['pointerup','pointercancel'].forEach(type=>card.addEventListener(type,()=>clearTimeout(timer)));});
+    root.querySelector('[data-message-delete]')?.addEventListener('click',async event=>{try{await api(`social_posts_test?id=eq.${event.currentTarget.dataset.messageDelete}`,'DELETE');modal=null;await refreshSocial();}catch(error){showServerError(error);}});
+    root.querySelector('[data-message-edit]')?.addEventListener('click',event=>{editingMessage=event.currentTarget.dataset.messageEdit;const message=state.messages.find(m=>m.id===editingMessage);closeModal();const input=root.querySelector('[data-message-input]');input.value=message.text;input.dispatchEvent(new Event('input'));input.focus();});
+    const messageInput=root.querySelector('[data-message-input]'),sendButton=root.querySelector('[data-send-message]');messageInput?.addEventListener('input',()=>{composerDraft=messageInput.value;if(sendButton)sendButton.disabled=!messageInput.value.trim();messageInput.style.height='auto';messageInput.style.height=`${Math.min(messageInput.scrollHeight,67)}px`;requestAnimationFrame(updateFloatingControls);});
+    messageInput?.addEventListener('pointerdown',holdKeyboardLayout);
+    messageInput?.addEventListener('focus',()=>{holdKeyboardLayout();alignKeyboard();setTimeout(alignKeyboard,300);});
+    messageInput?.addEventListener('blur',releaseKeyboard);
+    root.querySelectorAll('[data-swipe-row]').forEach(row=>{
+      let startX=0,startY=0;
+      row.style.touchAction='pan-y';
+      row.addEventListener('touchstart',event=>{startX=event.touches[0].clientX;startY=event.touches[0].clientY;},{passive:true});
+      row.addEventListener('touchend',event=>{const dx=event.changedTouches[0].clientX-startX,dy=event.changedTouches[0].clientY-startY;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)){row.closest('.sp-swipe-wrap')?.classList.toggle('is-open',dx<0);row.dataset.preventClick='true';setTimeout(()=>delete row.dataset.preventClick,350);}},{passive:true});
+      row.addEventListener('click',event=>{if(row.dataset.preventClick){event.preventDefault();event.stopPropagation();delete row.dataset.preventClick;}},true);
+    });
+    root.onkeydown=event=>{if(event.key==='Escape'&&modal)closeModal();};
+  }
+  function authSession(){try{return JSON.parse(localStorage.getItem('satzwerk-auth')||'null');}catch{return null;}}
+  async function api(path,method='GET',body){const session=authSession();if(!session?.access_token)throw Error('Bitte melde dich über dein Profil an.');const response=await fetch('https://vagcazatgskfdvwhbntk.supabase.co/rest/v1/'+path,{method,headers:{apikey:'sb_publishable_rckKi68fVvPM9MV2HzG6ww_BUE9YuEI',Authorization:'Bearer '+session.access_token,'Content-Type':'application/json',Prefer:(method==='POST'&&path==='social_posts_test'&&body?.kind==='message'?'return=representation,resolution=ignore-duplicates':'return=representation,resolution=merge-duplicates')},body:body===undefined?undefined:JSON.stringify(body)});if(!response.ok)throw Error(response.status===401?'Bitte melde dich erneut an.':'Social konnte nicht synchronisiert werden. Bitte erneut versuchen.');return response.status===204?[]:response.json();}
+  function showServerError(error){serverError=error.message||'Social konnte nicht synchronisiert werden.';if(root&&!root.hidden){let status=root.querySelector('[data-social-error]');if(!status){status=document.createElement('p');status.dataset.socialError='true';status.setAttribute('role','alert');root.querySelector('.sp-content')?.prepend(status);}status.textContent=serverError;}}
+  async function searchPeople(value,sequence){const query=value.trim().replace(/^@/,'').replace(/[^\p{L}\p{N}_ -]/gu,'').slice(0,64);const filter=query?`&or=(handle.ilike.${encodeURIComponent(query)}*,name.ilike.${encodeURIComponent(query)}*)`:'';const results=await api(`social_profiles_test?select=*&id=neq.${sessionUser}${filter}&order=handle.asc&limit=30`);if(sequence!==searchSequence||view!=='find')return;for(const person of results){const index=people.findIndex(p=>p.id===person.id);if(index<0)people.push({...person,focus:''});else people[index]={...person,focus:''};}const candidates=results.filter(person=>person.id!==sessionUser&&![...state.friends,...state.incoming,...state.outgoing].includes(person.id));const container=root.querySelector('.sp-results');if(!container)return;container.innerHTML=candidates.map(person=>profileRow(person,'find')).join('');container.querySelectorAll('[data-profile]').forEach(button=>button.addEventListener('click',()=>openModal('profile',getPerson(button.dataset.profile))));container.querySelectorAll('[data-action]').forEach(button=>button.addEventListener('click',()=>friendAction(button.dataset.action,button.dataset.id).catch(showServerError)));const empty=root.querySelector('.sp-no-results');if(empty)empty.hidden=!!candidates.length;}
+  async function friendAction(action,id){if(action==='remove-open'){openModal('remove',getPerson(id));return;}if(action==='add')await api('social_friends_test','POST',{sender:sessionUser,recipient:id});else if(action==='accept')await api(`social_friends_test?sender=eq.${id}&recipient=eq.${sessionUser}`,'PATCH',{status:'accepted'});else if(['decline','withdraw','remove-confirm'].includes(action))await api(`social_friends_test?or=(and(sender.eq.${sessionUser},recipient.eq.${id}),and(sender.eq.${id},recipient.eq.${sessionUser}))`,'DELETE');if(action==='remove-confirm')modal=null;await refreshSocial();}
+  async function syncReactions(reactions){for(const [postId,entry] of Object.entries(reactions)){if(!remotePosts.some(p=>p.id===postId))continue;if(entry.you){const existing=await api(`social_reactions_test?post_id=eq.${postId}&user_id=eq.${sessionUser}`);if(existing[0])await api(`social_reactions_test?post_id=eq.${postId}&user_id=eq.${sessionUser}`,'PATCH',{emoji:entry.you});else await api('social_reactions_test','POST',{post_id:postId,user_id:sessionUser,emoji:entry.you});}else await api(`social_reactions_test?post_id=eq.${postId}&user_id=eq.${sessionUser}`,'DELETE');}await refreshSocial();}
+  async function publishWorkout(){if(!sessionUser)return;const existing=await api(`social_posts_test?author=eq.${sessionUser}&kind=eq.workout`);if(!state.shareWorkouts){if(existing[0])await api(`social_posts_test?id=eq.${existing[0].id}`,'DELETE');return;}const workout=getHistory()[0];if(!workout)return;const body={completedAt:workout.at,name:workout.name,durationSeconds:state.shareDuration?(workout.durationSeconds??workout.duration):undefined,exercises:(workout.exercises||[]).map(ex=>({name:state.shareExercises?ex.name:'Übung',sets:state.shareSets?getRows(ex):getSetCount(ex)}))};if(existing[0])await api(`social_posts_test?id=eq.${existing[0].id}`,'PATCH',{body});else await api('social_posts_test','POST',{author:sessionUser,kind:'workout',body});}
+  async function refreshSocial(force=false){const sequence=++refreshSequence;const session=authSession();sessionUser=session?.user?.id||null;if(!sessionUser){people=[];remotePosts=[];state={...state,friends:[],incoming:[],outgoing:[],messages:[],reactions:{}};if(root&&!root.hidden&&(force||!root.querySelector('input:focus,textarea:focus')))render();return;}const profile=ownProfile();const usernames=await api(`setwright_usernames?user_id=eq.${sessionUser}&select=username`);if(usernames[0]?.username)profile.handle=usernames[0].username;let card={};try{card=JSON.parse(localStorage.getItem('satzwerk-v2')||'{}').profile||{};}catch{}await api('social_profiles_test','POST',{id:sessionUser,...profile,bio:card.bio||'',status:card.status||'',banner:card.banner||'fjord'});const [profiles,friends,posts,reactions]=await Promise.all([api('social_profiles_test?select=*&limit=200'),api('social_friends_test?select=*'),api('social_posts_test?select=*&order=created_at.desc&limit=200'),api('social_reactions_test?select=*')]);if(sequence!==refreshSequence)return;people=profiles.map(p=>({...p,focus:''}));remotePosts=posts.sort((a,b)=>Date.parse(b.kind==='workout'?(b.body.completedAt||b.created_at):b.created_at)-Date.parse(a.kind==='workout'?(a.body.completedAt||a.created_at):a.created_at));const grouped={};reactions.forEach(r=>{(grouped[r.post_id]??={})[r.user_id===sessionUser?'you':r.user_id]=r.emoji;});state={...state,friends:friends.filter(f=>f.status==='accepted').map(f=>f.sender===sessionUser?f.recipient:f.sender),incoming:friends.filter(f=>f.status==='pending'&&f.recipient===sessionUser).map(f=>f.sender),outgoing:friends.filter(f=>f.status==='pending'&&f.sender===sessionUser).map(f=>f.recipient),messages:posts.filter(p=>p.kind==='message').map(p=>({...getPerson(p.author),id:p.id,authorId:p.author,text:p.body.text})),reactions:grouped};serverError='';if(root&&!root.hidden&&(force||!root.querySelector('input:focus,textarea:focus')))render();}
+  refreshSocial().then(publishWorkout).catch(showServerError);setInterval(()=>{if(!document.hidden&&!root?.hidden)refreshSocial().catch(showServerError);},5000);
+  document.addEventListener('click',event=>{if(event.target.closest('nav.tabbar.glass-dock [data-dock-tab]:not([data-social-tab])'))hide();},true);
+  document.addEventListener('pointerdown',event=>{if(!event.target.closest('.sp-reaction-area'))root?.querySelectorAll('.sp-reaction-picker:not([hidden])').forEach(picker=>picker.hidden=true);},true);
+  const observer=new MutationObserver(()=>{if(ensureUI()&&!root.hidden&&appMain.hidden!==true)appMain.hidden=true;});
+  observer.observe(document.documentElement,{childList:true,subtree:true});
+  const start=()=>ensureUI();if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();
