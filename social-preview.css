@@ -237,3 +237,7 @@ nav.tabbar.glass-dock [data-social-tab] svg { width:23px;height:23px;fill:none;s
 .social-preview-screen .sp-scroll-top { bottom:var(--social-scroll-button-bottom,calc(85px + env(safe-area-inset-bottom,0px))); }
 .sp-login-composer { justify-content:center; }
 .sp-login-composer button { width:auto;padding:0 16px;font:inherit;font-weight:600; }
+
+/* Native button padding must not shrink or distort a message avatar. */
+.social-preview-screen .sp-message button.sp-avatar { padding:0;line-height:0; }
+.social-preview-screen .sp-avatar img { display:block;width:100%;height:100%;object-fit:cover;object-position:50% 50%; }
