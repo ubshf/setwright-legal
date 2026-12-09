@@ -7,7 +7,7 @@
     { id:'kim', name:'Kim', handle:'kimtraining', focus:'Fitness & Mobility', bio:'Bewegen, lernen, wiederholen.', status:'Mobility am Abend', banner:'forest' },
     { id:'sam', name:'Sam', handle:'sam_sets', focus:'Krafttraining', bio:'Ein Satz nach dem anderen.', status:'Ready for the next set', banner:'amber' },
   ];
-  const DEFAULTS = { friends:['mara'], incoming:['lena'], outgoing:[], shareWorkouts:true, shareExercises:false, shareSets:false, shareDuration:true, shareProgress:true, reactions:{}, settingsVersion:2 };
+  const DEFAULTS = { friends:['mara'], incoming:['lena'], outgoing:[], shareWorkouts:true, shareExercises:false, shareSets:false, shareDuration:true, shareProgress:true, reactions:{}, messages:[], settingsVersion:2 };
   let state;
   try {
     const stored=JSON.parse(localStorage.getItem(STATE_KEY)||'{}');
@@ -31,9 +31,12 @@
     close:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>',
     settings:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg>',
     plus:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    down:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
+    send:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>',
   }[name]);
   const esc = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const getPerson = id => SAMPLE_PEOPLE.find(item=>item.id===id);
+  const shortStatus = value => { const original=String(value||'').trim(),words=original.split(/\s+/);let result='';for(let word of words){if(!result&&Array.from(word).length>24)word=`${Array.from(word).slice(0,21).join('')}…`;const next=result?`${result} ${word}`:word;if(Array.from(next).length>48)break;result=next;}return result===original?result:`${result||Array.from(words[0]||'').slice(0,21).join('')}…`; };
   const save = patch => { state={...state,...patch}; localStorage.setItem(STATE_KEY,JSON.stringify(state)); render(); };
   const getHistory = () => { try { const data=JSON.parse(localStorage.getItem('satzwerk-v2')||'{}'); return Array.isArray(data.history)?data.history:[]; } catch { return []; } };
   const getRows = ex => [ex?.rows,ex?.entries,ex?.setEntries,Array.isArray(ex?.sets)?ex.sets:null].find(Array.isArray)||[];
@@ -103,7 +106,7 @@
       button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();if(root?.hidden)show();else go('feed');});
       dock.querySelector('[data-dock-tab]')?.after(button);
     }
-    if(!root){root=document.createElement('section');root.className='social-preview-screen';root.hidden=true;root.setAttribute('aria-label','Social');document.body.append(root);}
+    if(!root){root=document.createElement('section');root.className='social-preview-screen';root.hidden=true;root.setAttribute('aria-label','Social');root.addEventListener('scroll',()=>root.classList.toggle('has-scrolled',root.scrollTop>120),{passive:true});document.body.append(root);}
     updateDock(); return true;
   }
   function updateDock(){
@@ -122,20 +125,22 @@
     const level=state.shareSets?'sets':state.shareExercises?'exercises':'basic';
     const detail=own&&state.shareExercises?`<div class="sp-card-detail">${exerciseDetail(workout,level)}</div>`:'';
     const id=String(workout.id||'sample');
-    const reactions=Object.values(state.reactions?.[id]||{}).filter(Boolean),groups=[...new Set(reactions)].map(emoji=>`<button class="sp-reaction-badge ${state.reactions?.[id]?.you===emoji?'is-yours':''}" ${state.reactions?.[id]?.you===emoji?`data-own-reaction="${esc(id)}"`:''} aria-label="${emoji}, ${reactions.filter(value=>value===emoji).length} Reaktionen">${emoji}<span>${reactions.filter(value=>value===emoji).length}</span></button>`).join('');
+    const reactions=Object.values(state.reactions?.[id]||{}).filter(Boolean),groups=[...new Set(reactions)].map(emoji=>{const count=reactions.filter(value=>value===emoji).length;return `<button class="sp-reaction-badge ${state.reactions?.[id]?.you===emoji?'is-yours':''}" data-badge-emoji="${esc(emoji)}" data-id="${esc(id)}" aria-label="${emoji}${count>1?`, ${count} Reaktionen`:''}">${emoji}${count>1?`<span>${count}</span>`:''}</button>`;}).join('');
     const presets=['💪','👏','🔥','❤️','🙌'].map(emoji=>`<button type="button" data-reaction="${emoji}" data-id="${esc(id)}" aria-label="Reagieren mit ${emoji}">${emoji}</button>`).join('');
     return `<article class="sp-card sp-feed-card" data-feed-card="${esc(id)}"><div class="sp-card-head">${profileButton(person,'sp-feed-profile')}<span class="sp-chip">${own?'Du':'Freund'}</span><small>${esc(workout.at||'')}</small></div><div class="sp-workout-open"><span class="sp-workout-name">${esc(workout.name||'Training')}</span>${summary}${detail}<button class="sp-detail-link" data-workout="${esc(id)}">Details ${icon('back')}</button></div>${(own?state.shareProgress:true)?progressChart(own?getHistory().slice(0,5):null):''}<div class="sp-reaction-area" data-reaction-area>${groups}<div class="sp-reaction-picker" data-reaction-picker hidden>${presets}<label class="sp-emoji-add" aria-label="Eigenes Emoji hinzufügen">${icon('plus')}<input type="text" inputmode="text" enterkeyhint="done" maxlength="32" autocomplete="off" data-custom-emoji="${esc(id)}" aria-label="Emoji eingeben"></label></div></div></article>`;
   }
   function renderRequests(){
     const incoming=state.incoming.map(getPerson).filter(Boolean),outgoing=state.outgoing.map(getPerson).filter(Boolean);
-    return `<section class="sp-card sp-requests-content"><h2>Anfragen</h2>${incoming.length?incoming.map(person=>profileRow(person,'request')).join(''):'<p class="sp-empty">Keine offenen Anfragen.</p>'}${outgoing.length?`<h3>Gesendet</h3>${outgoing.map(person=>`<div class="sp-person">${profileButton(person)}<span class="sp-pending">Ausstehend</span></div>`).join('')}`:''}</section>`;
+    const outgoingRows=outgoing.map(person=>`<div class="sp-person">${profileButton(person)}<button class="sp-pending sp-pending-button" data-action="withdraw" data-id="${esc(person.id)}">Ausstehend · Zurückziehen</button></div>`).join('');
+    const incomingRows=incoming.map(person=>profileRow(person,'request')).join('');
+    return `<div class="sp-request-tabs" role="tablist"><button data-request-view="incoming" aria-selected="${(modal.requestView||'incoming')==='incoming'}">Anfragen <b>${incoming.length}</b></button><button data-request-view="outgoing" aria-selected="${modal.requestView==='outgoing'}">Gesendet <b>${outgoing.length}</b></button></div><section class="sp-request-list">${modal.requestView==='outgoing'?(outgoingRows||'<p class="sp-empty">Keine offenen gesendeten Anfragen.</p>'):(incomingRows||'<p class="sp-empty">Keine offenen Anfragen.</p>')}</section>`;
   }
   function renderBody(){
     const friends=state.friends.map(getPerson).filter(Boolean);
     const candidates=SAMPLE_PEOPLE.filter(person=>![...state.friends,...state.incoming,...state.outgoing].includes(person.id));
     const history=state.shareWorkouts?getHistory().slice(0,1):[];
     if(view==='feed')return `<section class="sp-stack">${makeFeedCard(getPerson('mara'),sampleWorkout)}${history.map(workout=>makeFeedCard({id:'self',name:'Du',handle:'dein_profil',focus:''},workout,true)).join('')}</section>`;
-    if(view==='friends')return `<section class="sp-card"><h2>Freunde</h2>${friends.length?friends.map(person=>profileRow(person,'friend')).join(''):'<p class="sp-empty">Noch keine Freunde.</p>'}<button class="sp-requests-link" data-open-requests>${icon('request')} Anfragen${state.incoming.length?`<span>${state.incoming.length}</span>`:''}</button></section>`;
+    if(view==='friends')return `<section class="sp-card"><h2>Freunde</h2><button class="sp-requests-link sp-requests-top" data-open-requests>${icon('request')} Anfragen${state.incoming.length?`<span>${state.incoming.length}</span>`:''}</button>${friends.length?friends.map(person=>profileRow(person,'friend')).join(''):'<p class="sp-empty">Noch keine Freunde.</p>'}</section>`;
     if(view==='find')return `<section class="sp-card"><h2>Freunde finden</h2><label class="sp-search">${icon('search')}<input type="search" placeholder="Name oder @Benutzername" aria-label="Name oder Benutzername suchen"></label><div class="sp-results">${candidates.map(person=>profileRow(person,'find')).join('')}</div><p class="sp-empty sp-no-results" hidden>Keine passenden Profile.</p></section>`;
     if(view==='sharing')return `<section class="sp-card sp-sharing"><h2>Social-Einstellungen</h2><p>Du legst fest, welche Trainingsdaten bestätigte Freunde sehen.</p><div class="sp-setting-block"><strong>Training teilen</strong><label class="sp-toggle"><span><strong>Workouts teilen</strong><small>Dein letztes abgeschlossenes Training im Feed.</small></span><input type="checkbox" data-pref="shareWorkouts" ${state.shareWorkouts?'checked':''}></label></div><div class="sp-setting-block"><div><strong>Workout-Details</strong><small>Mehr Details bauen auf der Übersicht auf.</small></div><div class="sp-detail-choices" role="group" aria-label="Geteilte Workout-Details"><button data-detail="overview" aria-pressed="${state.shareWorkouts}" ${!state.shareWorkouts?'disabled':''}><strong>Übersicht</strong><small>Name, Übungen, Sätze und Volumen</small></button><button data-detail="exercises" aria-pressed="${state.shareExercises}" ${!state.shareWorkouts?'disabled':''}><strong>Übungen</strong><small>Zusätzlich Übungsnamen und Satzanzahl</small></button><button data-detail="sets" aria-pressed="${state.shareSets}" ${!state.shareExercises?'disabled':''}><strong>Sätze und Gewichte</strong><small>Zusätzlich Wiederholungen und Gewicht je Satz</small></button></div></div><label class="sp-toggle"><span><strong>Trainingsdauer anzeigen</strong></span><input type="checkbox" data-pref="shareDuration" ${state.shareDuration?'checked':''}></label><label class="sp-toggle"><span><strong>Kraftverlauf teilen</strong><small>Steigerung aus höchstens fünf Trainings.</small></span><input type="checkbox" data-pref="shareProgress" ${state.shareProgress?'checked':''}></label></section>`;
     return '';
@@ -143,9 +148,12 @@
   function render(){
     if(!root||root.hidden)return;
     const tabs=[['feed','Feed','activity'],['friends','Freunde','users'],['find','Finden','search'],['sharing','Einstellungen','settings']];
-    root.innerHTML=`<div class="sp-content"><header class="screen-title dashboard-title sp-heading"><h1>Social</h1></header><nav class="sp-tabs" role="tablist" aria-label="Social-Navigation">${tabs.map(([id,label,ico])=>`<button data-view="${id}" aria-selected="${view===id}">${icon(ico)}<span>${label}</span>${id==='requests'&&state.incoming.length?`<b class="sp-count">${state.incoming.length}</b>`:''}</button>`).join('')}</nav>${renderBody()}</div>${modal?renderModal():''}`;
+    root.innerHTML=`<div class="sp-content"><header class="screen-title dashboard-title sp-heading"><h1>Social</h1><nav class="sp-square-nav" aria-label="Social-Navigation">${tabs.map(([id,label,ico])=>`<button class="sp-square-button ${view===id?'is-active':''}" data-view="${id}" aria-label="${label}" aria-current="${view===id?'page':'false'}">${icon(ico)}</button>`).join('')}</nav></header>${renderBody()}${view==='feed'?renderMessages():''}</div><button class="sp-scroll-top" data-scroll-top aria-label="Nach oben scrollen">${icon('down')}</button>${view==='feed'?renderComposer():''}${modal?renderModal():''}`;
+    root.classList.toggle('has-scrolled',root.scrollTop>120);
     bindEvents();updateDock();
   }
+  function renderMessages(){return (state.messages||[]).map(message=>`<article class="sp-card sp-message-card"><div class="sp-message-head"><span class="sp-avatar">${esc(message.name.slice(0,1).toUpperCase())}</span><span><strong>${esc(message.name)}</strong><small>@${esc(message.handle)}</small></span></div><p>${esc(message.text).replace(/\n/g,'<br>')}</p></article>`).join('');}
+  function renderComposer(){let profile={name:'Du',handle:'dein_profil',avatar:''};try{const data=JSON.parse(localStorage.getItem('satzwerk-v2')||'{}');const p=data.profile||data.user||{};profile={...profile,name:p.name||p.displayName||profile.name,handle:String(p.username||p.handle||profile.handle).replace(/^@/,''),avatar:p.avatar||p.photoURL||''};}catch{}return `<form class="sp-composer" data-composer><span class="sp-avatar">${profile.avatar?`<img src="${esc(profile.avatar)}" alt="">`:esc(profile.name.slice(0,1).toUpperCase())}</span><div class="sp-composer-copy"><small>${esc(profile.handle)}</small><textarea rows="1" placeholder="Nachricht schreiben…" aria-label="Nachricht schreiben" data-message-input></textarea></div><button type="submit" data-send-message disabled aria-label="Nachricht senden">${icon('send')}</button></form>`;}
   function renderModal(){
     const {type,data}=modal;
     let title='',content='';
@@ -156,26 +164,29 @@
     }else if(type==='profile'){
       const person=data;title=person.name;
       const isFriend=state.friends.includes(person.id),isPending=state.outgoing.includes(person.id);
-      const action=isFriend?'<span class="sp-profile-action is-friend">Freund</span>':isPending?'<button class="sp-profile-action is-pending" disabled>Anfrage gesendet</button>':`<button class="sp-profile-action" data-action="add" data-id="${esc(person.id)}">${icon('users')} Freund hinzufügen</button>`;
-      content=`<div class="sp-profile-banner sp-banner-${esc(person.banner)}"></div><div class="sp-profile-card"><div class="sp-profile-topline"><div class="sp-profile-avatar-anchor"><span class="sp-avatar sp-profile-avatar sp-${esc(person.banner)}">${esc(person.name.slice(0,1).toUpperCase())}</span>${person.status?`<span class="profile-status sp-profile-status">${esc(person.status)}</span>`:''}</div>${action}</div><h2>${esc(person.name)}</h2><p class="sp-handle">@${esc(person.handle)} · ${esc(person.focus)}</p><p class="sp-bio">${esc(person.bio)}</p></div>`;
+      const action=isFriend?'<span class="sp-profile-action is-friend">Freund</span>':isPending?`<button class="sp-profile-action is-pending" data-action="withdraw" data-id="${esc(person.id)}">Anfrage gesendet</button>`:`<button class="sp-profile-action" data-action="add" data-id="${esc(person.id)}">${icon('users')} Freund hinzufügen</button>`;
+      content=`<div class="sp-profile-banner sp-banner-${esc(person.banner)}"></div><div class="sp-profile-card"><div class="sp-profile-topline"><div class="sp-profile-avatar-anchor"><span class="sp-avatar sp-profile-avatar sp-${esc(person.banner)}">${esc(person.name.slice(0,1).toUpperCase())}</span>${person.status?`<span class="profile-status sp-profile-status">${esc(shortStatus(person.status))}</span>`:''}</div>${action}</div><h2>${esc(person.name)}</h2><p class="sp-handle">@${esc(person.handle)} · ${esc(person.focus)}</p><p class="sp-bio">${esc(person.bio)}</p></div>`;
       return `<div class="sp-modal-backdrop sp-profile-backdrop" data-modal-backdrop><section class="sp-profile-dialog" role="dialog" aria-modal="true" aria-label="Profil von ${esc(title)}"><button class="sp-profile-close" data-modal-close aria-label="Schließen">${icon('close')}</button><div class="sp-profile-scroll">${content}</div></section></div>`;
     }else if(type==='remove'){
       title='Freund entfernen?';content=`<p>${esc(data.name)} wird aus deiner Freundesliste entfernt.</p><div class="sp-modal-actions"><button class="sp-secondary" data-modal-close>Abbrechen</button><button class="sp-danger" data-action="remove-confirm" data-id="${esc(data.id)}">Entfernen</button></div>`;
     }else if(type==='requests'){
       title='Anfragen';content=renderRequests();
     }
-    return `<div class="sp-modal-backdrop" data-modal-backdrop><section class="sp-sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sp-sheet-handle" data-sheet-handle aria-label="Nach unten ziehen zum Schließen"><i></i></div><header class="sp-sheet-head"><button class="sp-back" data-modal-close aria-label="Zurück">${icon('back')}</button><h2>${esc(title)}</h2><button class="sp-close" data-modal-close aria-label="Schließen">${icon('close')}</button></header><div class="sp-sheet-scroll">${content}</div></section></div>`;
+    const isRequests=type==='requests';
+    return `<div class="sp-modal-backdrop" data-modal-backdrop><section class="sp-sheet ${isRequests?'sp-requests-sheet':''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sp-sheet-handle" data-sheet-handle aria-label="Nach unten ziehen zum Schließen"><i></i></div><header class="sp-sheet-head"><button class="sp-back" data-modal-close aria-label="${isRequests?'Schließen':'Zurück'}">${icon(isRequests?'down':'back')}</button><h2>${esc(title)}</h2>${isRequests?'<span class="sp-close-placeholder" aria-hidden="true"></span>':`<button class="sp-close" data-modal-close aria-label="Schließen">${icon('close')}</button>`}</header><div class="sp-sheet-scroll">${content}</div></section></div>`;
   }
   function bindEvents(){
     root.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>go(button.dataset.view)));
     root.querySelectorAll('[data-profile]').forEach(button=>button.addEventListener('click',()=>{const p=getPerson(button.dataset.profile);if(p)openModal('profile',p,view);}));
     root.querySelectorAll('[data-workout]').forEach(button=>button.addEventListener('click',()=>openModal('workout',button.dataset.workout==='sample-mara-upper'?sampleWorkout:(getHistory().find(item=>item.id===button.dataset.workout)||{}),view)));
     root.querySelector('[data-open-requests]')?.addEventListener('click',()=>openModal('requests',null,view));
+    root.querySelectorAll('[data-request-view]').forEach(button=>button.addEventListener('click',()=>{modal.requestView=button.dataset.requestView;render();}));
     root.querySelectorAll('[data-action]').forEach(button=>button.addEventListener('click',event=>{
       event.stopPropagation();const id=button.dataset.id;
       if(button.dataset.action==='add')save({outgoing:[...new Set([...state.outgoing,id])]});
       if(button.dataset.action==='accept')save({incoming:state.incoming.filter(value=>value!==id),friends:[...new Set([...state.friends,id])]});
       if(button.dataset.action==='decline')save({incoming:state.incoming.filter(value=>value!==id)});
+      if(button.dataset.action==='withdraw')save({outgoing:state.outgoing.filter(value=>value!==id)});
       if(button.dataset.action==='remove-open')openModal('remove',getPerson(id),view);
       if(button.dataset.action==='remove-confirm'){save({friends:state.friends.filter(value=>value!==id)});modal=null;render();}
     }));
@@ -209,6 +220,7 @@
     root.querySelectorAll('[data-own-reaction]').forEach(button=>button.addEventListener('click',event=>{
       event.stopPropagation();const reactions={...(state.reactions||{})},entry={...(reactions[button.dataset.ownReaction]||{})};delete entry.you;reactions[button.dataset.ownReaction]=entry;save({reactions});
     }));
+    root.querySelectorAll('[data-badge-emoji]').forEach(button=>button.addEventListener('click',event=>{event.stopPropagation();const reactions={...(state.reactions||{})},entry={...(reactions[button.dataset.id]||{})};if(entry.you===button.dataset.badgeEmoji)delete entry.you;else entry.you=button.dataset.badgeEmoji;reactions[button.dataset.id]=entry;save({reactions});}));
     root.querySelectorAll('[data-custom-emoji]').forEach(input=>{
       let timer=null;
       input.addEventListener('input',()=>{
@@ -224,6 +236,9 @@
     root.querySelector('[data-sheet-handle]')?.addEventListener('pointerdown',event=>{event.currentTarget.setPointerCapture(event.pointerId);event.currentTarget.dataset.startY=String(event.clientY);});
     root.querySelector('[data-sheet-handle]')?.addEventListener('pointerup',event=>{const delta=event.clientY-Number(event.currentTarget.dataset.startY||event.clientY);if(delta>60)closeModal();else event.currentTarget.closest('.sp-sheet').style.removeProperty('--sheet-drag');});
     root.querySelector('[data-sheet-handle]')?.addEventListener('pointermove',event=>{if(event.currentTarget.hasPointerCapture(event.pointerId)){const delta=Math.max(0,event.clientY-Number(event.currentTarget.dataset.startY||event.clientY));event.currentTarget.closest('.sp-sheet').style.setProperty('--sheet-drag',`${delta}px`);}});
+    root.querySelector('[data-scroll-top]')?.addEventListener('click',()=>root.scrollTo({top:0,behavior:'smooth'}));
+    root.querySelector('[data-composer]')?.addEventListener('submit',event=>{event.preventDefault();const input=root.querySelector('[data-message-input]'),text=input?.value.trim();if(!text)return;let profile={name:'Du',handle:'dein_profil'};try{const p=JSON.parse(localStorage.getItem('satzwerk-v2')||'{}').profile||{};profile={name:p.name||p.displayName||profile.name,handle:String(p.username||p.handle||profile.handle).replace(/^@/,'')};}catch{}save({messages:[...(state.messages||[]),{id:`message-${Date.now()}`,...profile,text,at:new Date().toISOString()}]});});
+    const messageInput=root.querySelector('[data-message-input]'),sendButton=root.querySelector('[data-send-message]');messageInput?.addEventListener('input',()=>{if(sendButton)sendButton.disabled=!messageInput.value.trim();messageInput.style.height='auto';messageInput.style.height=`${Math.min(messageInput.scrollHeight,96)}px`;});
     root.querySelectorAll('[data-swipe-row]').forEach(row=>{
       let startX=0,startY=0;
       row.style.touchAction='pan-y';
