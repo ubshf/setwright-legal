@@ -217,3 +217,18 @@ nav.tabbar.glass-dock [data-social-tab] svg { width:23px;height:23px;fill:none;s
 .sp-composer > textarea { flex:1;min-width:0; }
 .sp-message-author { display:block;padding:0;margin:0 0 4px;border:0;background:none;color:var(--accent);font:inherit;font-size:11px;text-align:left; }
 @media (min-width:700px) { .sp-modal-backdrop:not(.sp-profile-backdrop) { align-items:flex-end;padding:0; } .sp-sheet { border-radius:29px 29px 0 0; } }
+/* Social-only sheet surface and controls; native workout styles stay untouched. */
+.social-preview-screen .sp-sheet {
+  background:color-mix(in srgb,var(--canvas) 92%,var(--ink));
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+}
+.social-preview-screen .sp-sheet .sp-back,
+.social-preview-screen .sp-modal-actions button:not(.sp-danger) {
+  border:1px solid #e0eef041;background:linear-gradient(145deg,#e1f3f42c,#15232d80);
+  box-shadow:inset 0 1px 0 #ffffff42,0 5px 13px #0000001f;border-radius:17px;
+}
+.social-preview-screen .sp-compact-sheet { height:auto;max-height:70dvh;min-height:220px;padding-bottom:max(18px,env(safe-area-inset-bottom)); }
+.social-preview-screen .sp-modal-actions { margin-top:12px; }
+.social-preview-screen .sp-avatar { overflow:hidden; }
+:root.social-keyboard-visible nav.glass-dock { visibility:hidden;pointer-events:none; }
+:root.social-keyboard-visible::after { visibility:hidden; }
