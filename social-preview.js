@@ -19,7 +19,8 @@
 
   const icon = name => ({
     activity:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>',
-    users:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2.2a4.2 4.2 0 0 0-4.2-4.2H8.2A4.2 4.2 0 0 0 4 18.8V21m6-10.5a4.25 4.25 0 1 0 0-8.5 4.25 4.25 0 0 0 0 8.5Zm6-6.6a4 4 0 0 1 0 7.7m2 3.3h.8a4.2 4.2 0 0 1 4.2 4.2V21"/></svg>',
+    users:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6m3-3h-6"/></svg>',
+    group:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm6-6.5a4 4 0 0 1 0 7.7M18 15h.5a3.5 3.5 0 0 1 3.5 3.5V21"/></svg>',
     request:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM19 8v6m3-3h-6"/></svg>',
     search:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>',
     share:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.7 6.8-4.4m-6.8 7 6.8 4.1"/></svg>',
@@ -96,7 +97,7 @@
     dock=document.querySelector('nav.tabbar.glass-dock'); appMain=document.querySelector('main.app-main');
     if(!dock||!appMain)return false;
     if(!dock.querySelector('[data-social-tab]')){
-      const button=document.createElement('button'); button.type='button';button.dataset.socialTab='true';button.dataset.dockTab='Social';button.setAttribute('aria-label','Social');button.title='Social';button.innerHTML=icon('users');
+      const button=document.createElement('button'); button.type='button';button.dataset.socialTab='true';button.dataset.dockTab='Social';button.setAttribute('aria-label','Social');button.title='Social';button.innerHTML=icon('group');
       ['pointerdown','pointermove','pointerup'].forEach(type=>button.addEventListener(type,event=>event.stopPropagation()));
       button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();if(root?.hidden)show();else go('feed');});
       dock.querySelector('[data-dock-tab]')?.after(button);
