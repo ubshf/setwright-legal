@@ -7,15 +7,19 @@
     { id:'kim', name:'Kim', handle:'kimtraining', focus:'Fitness & Mobility', bio:'Bewegen, lernen, wiederholen.', status:'Mobility am Abend', banner:'forest' },
     { id:'sam', name:'Sam', handle:'sam_sets', focus:'Krafttraining', bio:'Ein Satz nach dem anderen.', status:'Ready for the next set', banner:'amber' },
   ];
-  const DEFAULTS = { friends:['mara'], incoming:['lena'], outgoing:[], shareWorkouts:false, detailLevel:'basic', shareDuration:true, shareProgress:false };
+  const DEFAULTS = { friends:['mara'], incoming:['lena'], outgoing:[], shareWorkouts:true, shareExercises:false, shareSets:false, shareDuration:true, shareProgress:true, reactions:{}, settingsVersion:2 };
   let state;
-  try { state={...DEFAULTS,...JSON.parse(localStorage.getItem(STATE_KEY)||'{}')}; }
+  try {
+    const stored=JSON.parse(localStorage.getItem(STATE_KEY)||'{}');
+    state={...DEFAULTS,...stored};
+    if(stored.settingsVersion!==2)state={...state,shareWorkouts:true,shareExercises:false,shareSets:false,shareDuration:true,shareProgress:true,settingsVersion:2};
+  }
   catch { state={...DEFAULTS}; }
   let view='feed', modal=null, returnView='feed', dock, appMain, root;
 
   const icon = name => ({
     activity:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>',
-    users:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6m3-3h-6"/></svg>',
+    users:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2.2a4.2 4.2 0 0 0-4.2-4.2H8.2A4.2 4.2 0 0 0 4 18.8V21m6-10.5a4.25 4.25 0 1 0 0-8.5 4.25 4.25 0 0 0 0 8.5Zm6-6.6a4 4 0 0 1 0 7.7m2 3.3h.8a4.2 4.2 0 0 1 4.2 4.2V21"/></svg>',
     request:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM19 8v6m3-3h-6"/></svg>',
     search:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>',
     share:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.7 6.8-4.4m-6.8 7 6.8 4.1"/></svg>',
@@ -24,6 +28,7 @@
     back:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6M9 12h11"/></svg>',
     trash:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg>',
     close:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>',
+    settings:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1 1.1.9-1.6 2.8-1.4-.5-.2.1a7.8 7.8 0 0 1-1.4.8l-.2.1-.2 1.5h-3.2l-.2-1.5-.2-.1a7.8 7.8 0 0 1-1.4-.8l-.2-.1-1.4.5-1.6-2.8 1.1-.9.1-.2a7.4 7.4 0 0 1 0-1.6l-.1-.2-1.1-.9 1.6-2.8 1.4.5.2-.1a7.8 7.8 0 0 1 1.4-.8l.2-.1.2-1.5h3.2l.2 1.5.2.1a7.8 7.8 0 0 1 1.4.8l.2.1 1.4-.5 1.6 2.8-1.1.9-.1.2a7.4 7.4 0 0 1 0 1.6Z"/></svg>',
   }[name]);
   const esc = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const getPerson = id => SAMPLE_PEOPLE.find(item=>item.id===id);
@@ -49,13 +54,14 @@
       : `<button class="sp-swipe-trash" data-action="remove-open" data-id="${esc(id)}" aria-label="Freund entfernen">${icon('trash')}</button>`;
   const profileRow = (person,kind) => `<div class="sp-swipe-wrap" data-friend-row="${esc(person.id)}"><article class="sp-person" data-swipe-row="${esc(person.id)}">${profileButton(person)}${actions(person.id,kind)}</article></div>`;
   const summaryLine = (workout,stats,showDuration=state.shareDuration) => `<div class="sp-stats"><span>${icon('lift')} ${stats.exercises} Übungen</span>${showDuration?`<span>${icon('clock')} ${timeLabel(workout.durationSeconds??workout.duration)}</span>`:''}<span>${stats.sets} Sätze</span>${stats.volume?`<span>${Math.round(stats.volume).toLocaleString('de-DE')} kg Volumen</span>`:''}</div>`;
-  const exerciseDetail = (workout,level=state.detailLevel) => {
+  const exerciseDetail = (workout,level=state.shareSets?'sets':state.shareExercises?'exercises':'basic') => {
+    if(level==='basic')return '<p class="sp-muted">Übungsdetails werden nicht geteilt.</p>';
     const exercises=Array.isArray(workout?.exercises)?workout.exercises:[];
     if(!exercises.length)return '<p class="sp-muted">Für dieses Training sind keine Übungsdetails gespeichert.</p>';
     return `<div class="sp-exercise-list">${exercises.map((ex,index)=>{
       const rows=getRows(ex),n=getSetCount(ex);
       const sets=level==='sets'&&rows.length?`<ul class="sp-set-list">${rows.map((row,i)=>`<li><span>Satz ${i+1}</span><strong>${esc(row.kg??row.weight??'–')} kg · ${esc(row.reps??'–')} Wdh.</strong></li>`).join('')}</ul>`:'';
-      return `<article class="sp-exercise"><div><strong>${esc(ex.name||`Übung ${index+1}`)}</strong><small>${n} Sätze${level==='sets'?' · Gewicht und Wiederholungen':''}</small></div>${sets}</article>`;
+      return `<article class="sp-exercise"><div><strong>${esc(ex.name||`Übung ${index+1}`)}</strong><small>${level==='sets'?`${n} Sätze · Gewicht und Wiederholungen`:`${n} Sätze`}</small></div>${sets}</article>`;
     }).join('')}</div>`;
   };
   const sampleWorkout = { id:'sample-mara-upper', name:'Oberkörper', durationSeconds:2880, at:'vor 2 Stunden', exercises:[
@@ -67,8 +73,8 @@
     {name:'Face Pulls',sets:[{kg:20,reps:15}]},
   ]};
   const progressChart = (history=null) => {
-    if(!Array.isArray(history))return '<div class="sp-chart"><div class="sp-chart-title"><strong>Kraftverlauf</strong><small>Letzte Trainings · Bankdrücken</small></div><svg viewBox="0 0 300 108" role="img" aria-label="Kraftverlauf"><path class="sp-chart-grid" d="M20 20H292M20 48H292M20 76H292"/><path class="sp-chart-line" d="M24 78 76 68 128 72 180 49 232 42 286 23"/><circle cx="24" cy="78" r="3"/><circle cx="76" cy="68" r="3"/><circle cx="128" cy="72" r="3"/><circle cx="180" cy="49" r="3"/><circle cx="232" cy="42" r="3"/><circle cx="286" cy="23" r="3"/></svg><div class="sp-chart-labels"><span>6 Trainings</span><strong>+12,5 kg</strong></div></div>';
-    const recent=history.slice(0,10).reverse();
+    if(!Array.isArray(history))return '<div class="sp-chart"><div class="sp-chart-title"><strong>Kraftverlauf</strong><small>Letzte 5 Trainings · Bankdrücken</small></div><svg viewBox="0 0 300 120" role="img" aria-label="Kraftverlauf"><path class="sp-chart-grid" d="M32 20H292M32 50H292M32 80H292"/><text x="0" y="23">60</text><text x="0" y="53">50</text><text x="0" y="83">40</text><path class="sp-chart-line" d="M36 82 100 70 164 75 228 49 288 28"/><circle cx="36" cy="82" r="4"/><circle cx="100" cy="70" r="4"/><circle cx="164" cy="75" r="4"/><circle cx="228" cy="49" r="4"/><circle cx="288" cy="28" r="4"/></svg><div class="sp-chart-labels"><span>Ältestes bis neuestes</span><strong>+12,5 kg</strong></div></div>';
+    const recent=history.slice(0,5).reverse();
     const target=[...recent].reverse().flatMap(workout=>workout.exercises||[]).find(ex=>getRows(ex).some(row=>Number(row.kg??row.weight)>0));
     if(!target)return '<div class="sp-chart sp-muted">Für den Kraftverlauf fehlen gespeicherte Gewichte.</div>';
     const exerciseName=String(target.name||'Übung');
@@ -83,7 +89,7 @@
     const path=coords.map((point,index)=>`${index?'L':'M'}${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' ');
     const dots=coords.map(point=>`<circle cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="3"/>`).join('');
     const change=points.at(-1).value-points[0].value,delta=`${change>0?'+':''}${change.toLocaleString('de-DE',{maximumFractionDigits:1})} kg`;
-    return `<div class="sp-chart"><div class="sp-chart-title"><strong>Kraftverlauf</strong><small>Letzte ${points.length} Trainings · ${esc(exerciseName)}</small></div><svg viewBox="0 0 300 108" role="img" aria-label="Kraftverlauf für ${esc(exerciseName)}"><path class="sp-chart-grid" d="M20 24H292M20 53H292M20 82H292"/><path class="sp-chart-line" d="${path}"/>${dots}</svg><div class="sp-chart-labels"><span>Erstes bis letztes Training</span><strong>${delta}</strong></div></div>`;
+    return `<div class="sp-chart"><div class="sp-chart-title"><strong>Kraftverlauf</strong><small>Letzte ${points.length} Trainings · ${esc(exerciseName)}</small></div><svg viewBox="0 0 300 108" role="img" aria-label="Kraftverlauf für ${esc(exerciseName)}"><path class="sp-chart-grid" d="M20 24H292M20 53H292M20 82H292"/><path class="sp-chart-line" d="${path}"/>${dots}</svg><div class="sp-chart-labels"><span>Ältestes bis neuestes</span><strong>${delta}</strong></div></div>`;
   };
 
   function ensureUI(){
@@ -110,28 +116,30 @@
 
   function makeFeedCard(person,workout,own=false){
     const stats=getWorkoutStats(workout);
-    const level=own?state.detailLevel:'basic';
-    const previousLevel=state.detailLevel;
-    if(own)state.detailLevel=level;
     const summary=summaryLine(workout,stats,own?state.shareDuration:true);
-    if(own)state.detailLevel=previousLevel;
-    const detail=own&&state.detailLevel!=='basic'?exerciseDetail(workout):'';
-    return `<article class="sp-card sp-feed-card"><div class="sp-card-head">${profileButton(person,'sp-feed-profile')}<span class="sp-chip">${own?'Du':'Freund'}</span><small>${esc(workout.at||'')}</small></div><button class="sp-workout-open" data-workout="${esc(workout.id||'sample')}"><span class="sp-workout-name">${esc(workout.name||'Training')}</span>${summary}${detail?`<div class="sp-card-detail">${detail}</div>`:''}<span class="sp-detail-link">Details ${icon('back')}</span></button>${(own?state.shareProgress:true)?progressChart(own?getHistory():null):''}</article>`;
+    const level=state.shareSets?'sets':state.shareExercises?'exercises':'basic';
+    const detail=own&&state.shareExercises?`<div class="sp-card-detail">${exerciseDetail(workout,level)}</div>`:'';
+    const id=String(workout.id||'sample');
+    const reactions=Object.values(state.reactions?.[id]||{}).filter(Boolean),groups=[...new Set(reactions)].map(emoji=>`<button class="sp-reaction-badge ${state.reactions?.[id]?.you===emoji?'is-yours':''}" data-reaction-open="${esc(id)}" aria-label="${emoji}, ${reactions.filter(value=>value===emoji).length} Reaktionen">${emoji}<span>${reactions.filter(value=>value===emoji).length}</span></button>`).join('');
+    return `<article class="sp-card sp-feed-card" data-feed-card="${esc(id)}"><div class="sp-card-head">${profileButton(person,'sp-feed-profile')}<span class="sp-chip">${own?'Du':'Freund'}</span><small>${esc(workout.at||'')}</small></div><div class="sp-workout-open"><span class="sp-workout-name">${esc(workout.name||'Training')}</span>${summary}${detail}<button class="sp-detail-link" data-workout="${esc(id)}">Details ${icon('back')}</button></div>${(own?state.shareProgress:true)?progressChart(own?getHistory().slice(0,5):null):''}<div class="sp-reaction-area" data-reaction-area>${groups}<div class="sp-reaction-picker" data-reaction-picker hidden>${['💪','👏','🔥','❤️','🙌','⚡'].map(emoji=>`<button type="button" data-reaction="${emoji}" data-id="${esc(id)}" aria-label="Reagieren mit ${emoji}">${emoji}</button>`).join('')}</div></div></article>`;
+  }
+  function renderRequests(){
+    const incoming=state.incoming.map(getPerson).filter(Boolean),outgoing=state.outgoing.map(getPerson).filter(Boolean);
+    return `<section class="sp-card sp-requests-content"><h2>Anfragen</h2>${incoming.length?incoming.map(person=>profileRow(person,'request')).join(''):'<p class="sp-empty">Keine offenen Anfragen.</p>'}${outgoing.length?`<h3>Gesendet</h3>${outgoing.map(person=>`<div class="sp-person">${profileButton(person)}<span class="sp-pending">Ausstehend</span></div>`).join('')}`:''}</section>`;
   }
   function renderBody(){
-    const friends=state.friends.map(getPerson).filter(Boolean),incoming=state.incoming.map(getPerson).filter(Boolean),outgoing=state.outgoing.map(getPerson).filter(Boolean);
+    const friends=state.friends.map(getPerson).filter(Boolean);
     const candidates=SAMPLE_PEOPLE.filter(person=>![...state.friends,...state.incoming,...state.outgoing].includes(person.id));
     const history=state.shareWorkouts?getHistory().slice(0,1):[];
     if(view==='feed')return `<section class="sp-stack">${makeFeedCard(getPerson('mara'),sampleWorkout)}${history.map(workout=>makeFeedCard({id:'self',name:'Du',handle:'dein_profil',focus:''},workout,true)).join('')}</section>`;
-    if(view==='friends')return `<section class="sp-card"><h2>Freunde</h2>${friends.length?friends.map(person=>profileRow(person,'friend')).join(''):'<p class="sp-empty">Noch keine Freunde.</p>'}</section>`;
-    if(view==='requests')return `<section class="sp-card"><h2>Anfragen</h2>${incoming.length?incoming.map(person=>profileRow(person,'request')).join(''):'<p class="sp-empty">Keine offenen Anfragen.</p>'}${outgoing.length?`<h3>Gesendet</h3>${outgoing.map(person=>`<div class="sp-person">${profileButton(person)}<span class="sp-pending">Ausstehend</span></div>`).join('')}`:''}</section>`;
+    if(view==='friends')return `<section class="sp-card"><h2>Freunde</h2>${friends.length?friends.map(person=>profileRow(person,'friend')).join(''):'<p class="sp-empty">Noch keine Freunde.</p>'}<button class="sp-requests-link" data-open-requests>${icon('request')} Anfragen${state.incoming.length?`<span>${state.incoming.length}</span>`:''}</button></section>`;
     if(view==='find')return `<section class="sp-card"><h2>Freunde finden</h2><label class="sp-search">${icon('search')}<input type="search" placeholder="Name oder @Benutzername" aria-label="Name oder Benutzername suchen"></label><div class="sp-results">${candidates.map(person=>profileRow(person,'find')).join('')}</div><p class="sp-empty sp-no-results" hidden>Keine passenden Profile.</p></section>`;
-    if(view==='sharing')return `<section class="sp-card sp-sharing"><h2>Training teilen</h2><p>Lege fest, welche Trainingsdaten deine bestätigten Freunde sehen können.</p><label class="sp-toggle"><span><strong>Workouts teilen</strong><small>Dein letztes abgeschlossenes Training im Feed.</small></span><input type="checkbox" data-pref="shareWorkouts" ${state.shareWorkouts?'checked':''}></label><div class="sp-setting-block"><div><strong>Workout-Details</strong><small>Wähle die Detailstufe für geteilte Trainings.</small></div><div class="sp-detail-choices" role="group" aria-label="Geteilte Workout-Details"><button data-level="basic" aria-pressed="${state.detailLevel==='basic'}"><strong>Übersicht</strong><small>Name, Übungen, Sätze und Volumen</small></button><button data-level="exercises" aria-pressed="${state.detailLevel==='exercises'}"><strong>Übungen</strong><small>Zusätzlich Übungsnamen und Satzanzahl</small></button><button data-level="sets" aria-pressed="${state.detailLevel==='sets'}"><strong>Sätze und Gewichte</strong><small>Zusätzlich Wiederholungen und Gewicht je Satz</small></button></div></div><label class="sp-toggle"><span><strong>Trainingsdauer anzeigen</strong></span><input type="checkbox" data-pref="shareDuration" ${state.shareDuration?'checked':''}></label><label class="sp-toggle"><span><strong>Kraftverlauf teilen</strong><small>Fortschritt aus den letzten Trainings als Diagramm.</small></span><input type="checkbox" data-pref="shareProgress" ${state.shareProgress?'checked':''}></label></section>`;
+    if(view==='sharing')return `<section class="sp-card sp-sharing"><h2>Social-Einstellungen</h2><p>Du legst fest, welche Trainingsdaten bestätigte Freunde sehen.</p><div class="sp-setting-block"><strong>Training teilen</strong><label class="sp-toggle"><span><strong>Workouts teilen</strong><small>Dein letztes abgeschlossenes Training im Feed.</small></span><input type="checkbox" data-pref="shareWorkouts" ${state.shareWorkouts?'checked':''}></label></div><div class="sp-setting-block"><div><strong>Workout-Details</strong><small>Mehr Details bauen auf der Übersicht auf.</small></div><div class="sp-detail-choices" role="group" aria-label="Geteilte Workout-Details"><button data-detail="overview" aria-pressed="${state.shareWorkouts}" ${!state.shareWorkouts?'disabled':''}><strong>Übersicht</strong><small>Name, Übungen, Sätze und Volumen</small></button><button data-detail="exercises" aria-pressed="${state.shareExercises}" ${!state.shareWorkouts?'disabled':''}><strong>Übungen</strong><small>Zusätzlich Übungsnamen und Satzanzahl</small></button><button data-detail="sets" aria-pressed="${state.shareSets}" ${!state.shareExercises?'disabled':''}><strong>Sätze und Gewichte</strong><small>Zusätzlich Wiederholungen und Gewicht je Satz</small></button></div></div><label class="sp-toggle"><span><strong>Trainingsdauer anzeigen</strong></span><input type="checkbox" data-pref="shareDuration" ${state.shareDuration?'checked':''}></label><label class="sp-toggle"><span><strong>Kraftverlauf teilen</strong><small>Steigerung aus höchstens fünf Trainings.</small></span><input type="checkbox" data-pref="shareProgress" ${state.shareProgress?'checked':''}></label></section>`;
     return '';
   }
   function render(){
     if(!root||root.hidden)return;
-    const tabs=[['feed','Feed','activity'],['friends','Freunde','users'],['requests','Anfragen','request'],['find','Finden','search'],['sharing','Teilen','share']];
+    const tabs=[['feed','Feed','activity'],['friends','Freunde','users'],['find','Finden','search'],['sharing','Einstellungen','settings']];
     root.innerHTML=`<div class="sp-content"><header class="sp-heading"><h1>Social</h1></header><nav class="sp-tabs" role="tablist" aria-label="Social-Navigation">${tabs.map(([id,label,ico])=>`<button data-view="${id}" aria-selected="${view===id}">${icon(ico)}<span>${label}</span>${id==='requests'&&state.incoming.length?`<b class="sp-count">${state.incoming.length}</b>`:''}</button>`).join('')}</nav>${renderBody()}</div>${modal?renderModal():''}`;
     bindEvents();updateDock();
   }
@@ -140,12 +148,16 @@
     let title='',content='';
     if(type==='workout'){
       title=data.name||'Training';const stats=getWorkoutStats(data);
-      content=`<div class="sp-workout-summary">${summaryLine(data,stats,data.id==='sample-mara-upper'?true:state.shareDuration)}</div>${data.id==='sample-mara-upper'?'<p class="sp-modal-subtitle">Oberkörper · heute</p>':''}${exerciseDetail(data,data.id==='sample-mara-upper'?'sets':state.detailLevel)}${data.id==='sample-mara-upper'?progressChart():state.shareProgress?progressChart(getHistory()):''}`;
+      const level=data.id==='sample-mara-upper'?'sets':state.shareSets?'sets':state.shareExercises?'exercises':'basic';
+      content=`<div class="sp-workout-summary">${summaryLine(data,stats,data.id==='sample-mara-upper'?true:state.shareDuration)}</div>${data.id==='sample-mara-upper'?'<p class="sp-modal-subtitle">Oberkörper · heute</p>':''}${exerciseDetail(data,level)}${data.id==='sample-mara-upper'?progressChart():state.shareProgress?progressChart(getHistory().slice(0,5)):''}`;
     }else if(type==='profile'){
       const person=data;title=person.name;
       content=`<div class="sp-profile-banner sp-banner-${esc(person.banner)}"></div><div class="sp-profile-card"><span class="sp-avatar sp-profile-avatar sp-${esc(person.banner)}">${esc(person.name.slice(0,1).toUpperCase())}</span><h2>${esc(person.name)}</h2><p class="sp-handle">@${esc(person.handle)} · ${esc(person.focus)}</p><p class="sp-bio">${esc(person.bio)}</p>${person.status?`<div class="sp-status">${esc(person.status)}</div>`:''}${state.friends.includes(person.id)?'<span class="sp-chip">Freund</span>':state.outgoing.includes(person.id)?'<span class="sp-pending">Anfrage gesendet</span>':`<button class="sp-accept sp-profile-add" data-action="add" data-id="${esc(person.id)}">${icon('users')} Freund hinzufügen</button>`}</div>`;
+      return `<div class="sp-modal-backdrop sp-profile-backdrop" data-modal-backdrop><section class="sp-profile-dialog" role="dialog" aria-modal="true" aria-label="Profil von ${esc(title)}"><button class="sp-profile-close" data-modal-close aria-label="Schließen">${icon('close')}</button><div class="sp-profile-scroll">${content}</div></section></div>`;
     }else if(type==='remove'){
       title='Freund entfernen?';content=`<p>${esc(data.name)} wird aus deiner Freundesliste entfernt.</p><div class="sp-modal-actions"><button class="sp-secondary" data-modal-close>Abbrechen</button><button class="sp-danger" data-action="remove-confirm" data-id="${esc(data.id)}">Entfernen</button></div>`;
+    }else if(type==='requests'){
+      title='Anfragen';content=renderRequests();
     }
     return `<div class="sp-modal-backdrop" data-modal-backdrop><section class="sp-sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sp-sheet-handle" data-sheet-handle aria-label="Nach unten ziehen zum Schließen"><i></i></div><header class="sp-sheet-head"><button class="sp-back" data-modal-close aria-label="Zurück">${icon('back')}</button><h2>${esc(title)}</h2><button class="sp-close" data-modal-close aria-label="Schließen">${icon('close')}</button></header><div class="sp-sheet-scroll">${content}</div></section></div>`;
   }
@@ -153,6 +165,7 @@
     root.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>go(button.dataset.view)));
     root.querySelectorAll('[data-profile]').forEach(button=>button.addEventListener('click',()=>{const p=getPerson(button.dataset.profile);if(p)openModal('profile',p,view);}));
     root.querySelectorAll('[data-workout]').forEach(button=>button.addEventListener('click',()=>openModal('workout',button.dataset.workout==='sample-mara-upper'?sampleWorkout:(getHistory().find(item=>item.id===button.dataset.workout)||{}),view)));
+    root.querySelector('[data-open-requests]')?.addEventListener('click',()=>openModal('requests',null,view));
     root.querySelectorAll('[data-action]').forEach(button=>button.addEventListener('click',event=>{
       event.stopPropagation();const id=button.dataset.id;
       if(button.dataset.action==='add')save({outgoing:[...new Set([...state.outgoing,id])]});
@@ -161,11 +174,36 @@
       if(button.dataset.action==='remove-open')openModal('remove',getPerson(id),view);
       if(button.dataset.action==='remove-confirm'){save({friends:state.friends.filter(value=>value!==id)});modal=null;render();}
     }));
-    root.querySelectorAll('[data-pref]').forEach(input=>input.addEventListener('change',()=>save({[input.dataset.pref]:input.checked})));
-    root.querySelectorAll('[data-level]').forEach(button=>button.addEventListener('click',()=>save({detailLevel:button.dataset.level})));
+    root.querySelectorAll('[data-pref]').forEach(input=>input.addEventListener('change',()=>{
+      if(input.dataset.pref==='shareWorkouts'&&!input.checked)save({shareWorkouts:false,shareExercises:false,shareSets:false});
+      else save({[input.dataset.pref]:input.checked});
+    }));
+    root.querySelectorAll('[data-detail]').forEach(button=>button.addEventListener('click',()=>{
+      if(button.disabled)return;
+      if(button.dataset.detail==='exercises')save({shareExercises:!state.shareExercises,shareSets:state.shareExercises?false:state.shareSets});
+      if(button.dataset.detail==='sets')save({shareSets:!state.shareSets});
+    }));
     const search=root.querySelector('input[type="search"]');search?.addEventListener('input',()=>{const query=search.value.toLowerCase().replace(/^@/,'').trim();let visible=0;root.querySelectorAll('.sp-results [data-profile]').forEach(button=>{const match=button.textContent.toLowerCase().includes(query);button.closest('.sp-person').hidden=!match;if(match)visible++;});const empty=root.querySelector('.sp-no-results');if(empty)empty.hidden=visible>0;});
     root.querySelectorAll('[data-modal-close]').forEach(button=>button.addEventListener('click',closeModal));
     root.querySelector('[data-modal-backdrop]')?.addEventListener('click',event=>{if(event.target===event.currentTarget)closeModal();});
+    root.querySelectorAll('[data-feed-card]').forEach(card=>{
+      let timer=null,held=false;
+      card.addEventListener('pointerdown',event=>{
+        if(event.target.closest('button,a,input'))return;
+        held=false;timer=setTimeout(()=>{held=true;card.querySelector('.sp-reaction-picker')?.removeAttribute('hidden');},480);
+      });
+      card.addEventListener('contextmenu',event=>{if(held)event.preventDefault();});
+      ['pointerup','pointercancel','pointerleave'].forEach(type=>card.addEventListener(type,()=>clearTimeout(timer)));
+      card.addEventListener('click',event=>{if(held){event.preventDefault();event.stopPropagation();held=false;}},true);
+    });
+    root.querySelectorAll('[data-reaction]').forEach(button=>button.addEventListener('click',event=>{
+      event.stopPropagation();const reactions={...(state.reactions||{})},entry={...(reactions[button.dataset.id]||{})};
+      if(entry.you===button.dataset.reaction)delete entry.you;else entry.you=button.dataset.reaction;
+      reactions[button.dataset.id]=entry;save({reactions});
+    }));
+    root.querySelectorAll('[data-reaction-open]').forEach(button=>button.addEventListener('click',event=>{
+      event.stopPropagation();const picker=button.closest('.sp-reaction-area')?.querySelector('.sp-reaction-picker');if(picker)picker.hidden=!picker.hidden;
+    }));
     root.querySelector('[data-sheet-handle]')?.addEventListener('pointerdown',event=>{event.currentTarget.setPointerCapture(event.pointerId);event.currentTarget.dataset.startY=String(event.clientY);});
     root.querySelector('[data-sheet-handle]')?.addEventListener('pointerup',event=>{const delta=event.clientY-Number(event.currentTarget.dataset.startY||event.clientY);if(delta>60)closeModal();else event.currentTarget.closest('.sp-sheet').style.removeProperty('--sheet-drag');});
     root.querySelector('[data-sheet-handle]')?.addEventListener('pointermove',event=>{if(event.currentTarget.hasPointerCapture(event.pointerId)){const delta=Math.max(0,event.clientY-Number(event.currentTarget.dataset.startY||event.clientY));event.currentTarget.closest('.sp-sheet').style.setProperty('--sheet-drag',`${delta}px`);}});
