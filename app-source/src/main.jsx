@@ -166,6 +166,7 @@ function App() {
   const open = id => { go('Training'); setActive(id); };
   const showExercise=id=>setExercise(id);
   const completeSet=(item,rows,index)=>{
+    if(index!=null&&rows[index+1]?.dropSet){setRest(0);return;}
     const group=linkedExercises(plan.exercises,item.id);
     if(group.length<2||index!=null&&rows[index]?.warmup){
       setRest(restSeconds(item,prefs.restSeconds));return;
