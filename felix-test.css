@@ -48,8 +48,20 @@
 /* Keep the extra-load selector visually aligned with the standard number sheet. */
 .number-entry-sheet .number-wheel { background: transparent !important; border: 0 !important; }
 .number-entry-sheet .bottom-content { padding-top: 18px; padding-left: 12px; padding-right: 12px; }
-.number-entry-sheet .felix-mode-list { gap: 7px; margin: 0 0 5px; }
-.number-entry-sheet .felix-mode-list .outline { min-height: 42px; padding: 5px 7px; font-size: 12px; line-height: 1.15; }
-.number-entry-sheet .felix-extra-remove { margin-top: 13px; }
+.number-entry-sheet .bottom-content { max-height: calc(98dvh - var(--safe-area-inset-top, env(safe-area-inset-top))); padding-top: 20px; }
+.number-entry-sheet .sp-request-tabs { margin: 12px 0 15px; border-radius: 14px; }
+.number-entry-sheet .sp-request-tabs button { min-height: 46px; padding: 7px 10px; font-size: 13px; }
+.number-entry-sheet .number-wheel { margin-bottom: 4px; }
+.number-entry-sheet .felix-extra-remove { margin-top: 19px; }
 .finish-hold.holding .finish-fill { transition-duration: .5s; }
 .finish-hold.holding .finish-label-inverse { transition-duration: .5s; }
+
+.saved-workout-action { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:3px 0 10px; padding:10px 12px; border:1px solid var(--line); border-radius:14px; background:var(--raised); }
+.saved-workout-action strong { font-size:14px; font-weight:650; }
+.saved-workout-trash { color:#ff8297; border-color:#e48c9977; background:color-mix(in srgb,#a23a45 22%,var(--paper)); }
+
+/* Shared segmented control used in the Friends request sheet and extra-load sheet. */
+.sp-request-tabs { display:grid; grid-template-columns:1fr 1fr; flex:none; margin:0 0 14px; border:1px solid rgba(191,220,234,.2); border-radius:15px; overflow:hidden; background:rgba(5,12,18,.24); }
+.sp-request-tabs button { display:flex; align-items:center; justify-content:center; min-width:0; gap:8px; min-height:44px; border:0; color:#cad8de; background:transparent; font:inherit; font-weight:650; }
+.sp-request-tabs button+button { border-left:1px solid rgba(191,220,234,.15); }
+.sp-request-tabs button[aria-selected="true"] { color:white; background:rgba(166,219,232,.16); }
