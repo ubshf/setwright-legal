@@ -266,3 +266,16 @@ nav.tabbar.glass-dock [data-social-tab] svg { width:23px;height:23px;fill:none;s
 .sp-attachment-viewer { position:relative;display:grid;place-items:center;gap:12px;width:min(760px,100%);max-height:90dvh;padding:54px 12px 12px;border:1px solid var(--line);border-radius:24px;background:var(--canvas);overflow:auto; }
 .sp-attachment-viewer > img { display:block;max-width:100%;max-height:calc(90dvh - 76px);object-fit:contain; }
 .sp-attachment-viewer p { overflow-wrap:anywhere; }
+
+/* The draft strip is separate from the input panel, but shares its keyboard anchor. */
+.sp-compose-stack { position:fixed;z-index:24;inset:auto 0 max(calc(90px + env(safe-area-inset-bottom,0px)),calc(var(--social-keyboard,0px) + 8px));width:min(554px,calc(100% - 32px));margin:0 auto;display:flex;flex-direction:column;gap:8px; }
+.sp-compose-stack .sp-composer { position:relative;inset:auto;width:100%;margin:0; }
+.sp-outside-previews { min-width:0; }
+.sp-outside-previews:has([data-attachment-preview]:empty) { display:none; }
+.sp-compose-stack .sp-thumb-open { display:grid;place-items:center;flex:none;width:76px;height:76px;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--raised);color:var(--ink);overflow:hidden; }
+.sp-compose-stack .sp-thumb-remove { position:absolute;z-index:2;top:-3px;right:-3px;display:grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid #ffffff60;border-radius:50%;color:white;background:#101b25ed;touch-action:manipulation; }
+.sp-thumb-remove svg { width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round; }
+.sp-attach-button { height:44px;grid-template-rows:28px 12px; }
+.sp-attach-button small { font-size:9px;line-height:12px;color:var(--muted);pointer-events:none; }
+.sp-attach-button:has(input:disabled) { opacity:.45;cursor:default; }
+.sp-thumb-open img,.sp-attachment-viewer > img,.sp-file img { transform:none;image-orientation:from-image; }
