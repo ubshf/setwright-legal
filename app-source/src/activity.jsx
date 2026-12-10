@@ -118,6 +118,7 @@ export function Statistics({history, plans, customExercises=[], initialExercise,
           {points.map(point => <circle key={point.id} cx={x(point)} cy={y(point.value)} r="4"><title>{entryDate.format(point.at)} · {number.format(point.value)} {unit}</title></circle>)}
         </svg>
         <p>{entryDate.format(points[0].at)} – {entryDate.format(points.at(-1).at)} · Nur Arbeitssätze</p>
+        {metric==='volume'&&history.some(entry=>+new Date(entry.at)>=cutoff&&entry.exercises.some(ex=>normalize(ex.name||names.get(ex.id))===selected&&ex.rows.some(row=>row?.done&&!row.warmup&&Number(row.extraPlates)>0)))&&<p>Unbekannte Zusatzscheiben sind im kg-Volumen nicht enthalten.</p>}
       </> : <p>Für diese Auswahl sind noch keine passenden Sätze gespeichert.</p>}
       {metric === 'max' && <p>Epley-Schätzung aus Gewicht und Wiederholungen.</p>}
     </section>

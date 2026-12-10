@@ -72,6 +72,9 @@ change('new Intl.NumberFormat(a,{maximumFractionDigits:1}),s=new Intl.DateTimeFo
        'new Intl.NumberFormat(a,{maximumFractionDigits:2}),s=new Intl.DateTimeFormat(a,{day:`numeric`,month:`short`})')
 change('e.exercises.filter(e=>l(c.get(e.id)??e.name)===w)',
        'e.exercises.filter(e=>l(e.name||c.get(e.id))===w)')
+change('(0,Y.jsxs)(`p`,{children:[s.format(k[0].at),` – `,s.format(k.at(-1).at),` · Nur Arbeitssätze`]})]}):(0,Y.jsx)(`p`,{children:`Für diese Auswahl sind noch keine passenden Sätze gespeichert.`})',
+       '(0,Y.jsxs)(`p`,{children:[s.format(k[0].at),` – `,s.format(k.at(-1).at),` · Nur Arbeitssätze`]}),'
+       'y===`volume`&&e.some(t=>+new Date(t.at)>=O&&t.exercises.some(t=>l(t.name||c.get(t.id))===w&&t.rows.some(t=>t?.done&&!t.warmup&&Number(t.extraPlates)>0)))&&(0,Y.jsx)(`p`,{children:`Unbekannte Zusatzscheiben sind im kg-Volumen nicht enthalten.`})]}):(0,Y.jsx)(`p`,{children:`Für diese Auswahl sind noch keine passenden Sätze gespeichert.`})')
 
 # The normal finish action has no extra confirmation. Discard requires one.
 change('name:e.name,rows:et[e.id]??[]',
