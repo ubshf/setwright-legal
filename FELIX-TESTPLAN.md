@@ -3,19 +3,21 @@
 Baseline: production main 9fb29a21870c5241024e5e3d9cd0c53a75d72de4 (Social 6).
 Branch: test/felix-feedback-20261210. No merge or production deployment authorized for this test track.
 
-## First prepared change
+## Implemented in test build 2
 
-Direct repetition entry accepts decimal values, including 7.5. The repetition wheel still advances in whole steps; weight wheel behavior is unchanged. Existing autosave stores the numeric value without rounding. The narrow change is present both in the delivered bundle and the corresponding source declaration; rebuilding the whole app from the archived source is not part of this test.
+Direct repetition entry accepts decimal values, including 7.5. The first keypad press appends to the displayed wheel value instead of clearing it; a comma can follow the existing value. The repetition wheel still advances in whole steps; weight wheel behavior is unchanged. Existing autosave stores the numeric value without rounding. The change is present both in the delivered bundle and the corresponding source declaration; rebuilding the whole app from the archived source is not part of this test.
 
-Verified locally with a seeded workout and the actual app UI: enter 7,5 using the keypad; localStorage session contains reps: 7.5. This browser test does not write production data.
+Extra load per set is available from the existing set-options sheet. A known decimal load is stored as `extraKg`; an unknown plate count is stored as `extraPlates`, without guessing its mass. The current row and completed history retain these fields. The Social workout summary shows partial volume if unknown plates are present; the workout detail shows the extra load. Stats add known extra kg exactly once and omit warm-up sets, while drop sets count as performed working sets. Warm-up, drop-set and equipment state persist into saved rows. Equipment is chosen through the exercise info sheet from presets or entered as a custom name/grip. The exercise name reflects it in the current training and history; the statistics list treats the named variant separately.
 
-## Next test scope proposed for review
+A small red cancel control appears beside Finish only after Start. It opens the existing discard confirmation. Finish saves immediately. The normal workout layout and Dock are otherwise untouched.
 
-1. Additional load per set: optional known extra kg OR count of unknown add-on weights. Example: 80 kg + 1 add-on. Keep exact typed kg values; do not add tiny increments to the wheel. Do not silently multiply a unit count into kg. Persist the mode and value in current sessions, saved history, restored last-set values and backup/export. For known kg, count the extra weight exactly once; unknown units require volume to say that their unknown load is excluded. Reuse existing exercise variants for different machines/gyms.
-2. Partial and assisted repetitions: the initial test accepts 7.5 as requested in the conversation. A partial repetition and a full repetition completed with assistance are different; do not assume one assisted repetition equals 0.5. If assisted counts are needed beyond decimal notation, store them separately (example: 8 + 2 assisted) and avoid treating them as unassisted PRs/estimated 1RM. A compact superscript may summarize the extra information, but editing and accessibility must spell out its meaning.
-3. Direct discard: a small secondary icon beside the existing finish action opens the existing discard confirmation directly. Keep the finish label and existing confirmation; a bare cross can also mean close/collapse. Do not discard on the first tap.
-4. Verify warm-up and drop-set options rather than rebuild them: the deployed bundle has both handlers. Felix retracted the warm-up issue as a misclick. Check visible state, persistence, last-set restoration and calculation behavior. Drop segments should count their own weight times reps once; warm-up sets remain excluded from working-volume/PR calculations.
-5. Calendar regression: finish a workout, reload, navigate to the correct day and test midnight/time-zone boundaries. This is a regression check, not a new feature.
+Verified locally with the actual app UI and seeded local-only data: entering `,5` after the displayed `10` stores 10.5; 80 kg plus 0.25 kg is saved; a warm-up and a drop set retain their marks; unknown plates remain a count; equipment appears in saved exercise names. The statistics example (80.25×10.5 + 70×7) displays 1,332.63 kg and excludes an 80×10 warm-up. Cancellation leaves the active workout intact; confirming discard removes it. No browser check writes production data.
+
+## Remaining checks and later extensions
+
+1. Assisted repetitions remain a separate future feature (`8 + 2 unterstützt`). A partial repetition and a full repetition completed with assistance are different; do not assume one assisted repetition equals 0.5 or treat it as an unassisted PR.
+2. Verify calendar placement after reload, particularly at midnight and across time zones, with a dedicated test account or local fixture. No calendar behavior was changed in this build.
+3. Check equipment wording with real workout names. This test prefixes a chosen preset or custom grip; it removes an existing leading equipment word before adding the new one. A larger curated exercise-to-equipment naming catalog is future work.
 
 ## Notifications: separate next milestone
 

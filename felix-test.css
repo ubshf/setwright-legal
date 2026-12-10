@@ -1,0 +1,23 @@
+.workout-tools .discard-session {
+  color: #ff9a9e;
+  background: color-mix(in srgb, #a23a45 26%, var(--paper));
+  border-color: #e48c9977;
+}
+.session-set[data-extra]::after {
+  content: attr(data-extra);
+  grid-column: 2 / -1;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.3;
+  margin-top: -5px;
+  overflow-wrap: anywhere;
+}
+.session-set:has(.drop-set-mark) { padding-left: 5px; }
+.session-set .drop-set-mark { color: var(--accent); }
+.felix-mode-list, .felix-equipment-list { display: grid; gap: 8px; }
+.felix-mode-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.felix-mode-list .outline { min-width: 0; padding: 8px; min-height: 50px; font-size: 13px; }
+.felix-mode-list .outline[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+.felix-equipment-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.felix-number-input { width: 100%; min-height: 48px; margin-block: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); color: var(--ink); font-size: 16px; }
+.felix-entry { margin-top: 6px; color: var(--muted); font-size: 13px; }

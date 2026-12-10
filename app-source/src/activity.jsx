@@ -5,6 +5,7 @@ import { ExerciseLibrary } from './library';
 import { PreferenceChoice } from './preference-choice';
 import {formatTime} from './timers';
 import { currentLocale } from './i18n';
+import {knownLoadKg,workingVolumeKg} from './training-metrics';
 
 const weekdaysFor = locale => locale==='en-US'?['Mon','Tue','Wed','Thu','Fri','Sat','Sun']:['Mo','Di','Mi','Do','Fr','Sa','So'];
 const weekday = new Intl.DateTimeFormat('de-DE', { weekday:'long' });
@@ -46,20 +47,20 @@ export function CalendarView({history, plans, onPlan, unit='kg', compact=false})
 }
 
 const metrics = {
-  weight: ['Max. Gewicht','kg', rows => Math.max(...rows.map(row => Number(row.kg)))],
-  volume: ['Volumen','kg', rows => rows.reduce((total,row) => total + Number(row.kg)*Number(row.reps),0)],
-  max: ['Geschätztes 1RM','kg', rows => Math.max(...rows.map(row => Number(row.kg)*(Number(row.reps)===1 ? 1 : 1+Number(row.reps)/30)))],
+  weight: ['Max. Gewicht','kg', rows => Math.max(...rows.map(knownLoadKg))],
+  volume: ['Volumen','kg', workingVolumeKg],
+  max: ['Geschätztes 1RM','kg', rows => Math.max(...rows.map(row => knownLoadKg(row)*(Number(row.reps)===1 ? 1 : 1+Number(row.reps)/30)))],
   reps: ['Wiederholungen','Wdh.', rows => rows.reduce((total,row) => total + Number(row.reps),0)],
 };
 
 export function Statistics({history, plans, customExercises=[], initialExercise, unit:weightUnit='kg'}) {
   const locale=currentLocale();
-  const number = new Intl.NumberFormat(locale, { maximumFractionDigits:1 });
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits:2 });
   const entryDate = new Intl.DateTimeFormat(locale, { day:'numeric', month:'short' });
   const names = new Map(plans.flatMap(plan => plan.exercises).map(ex => [ex.id,ex.name]));
   for (const entry of history) for (const ex of entry.exercises) if (!names.has(ex.id)) names.set(ex.id,ex.name);
   const normalize = name => name.trim().toLocaleLowerCase('de');
-  const uniqueNames = new Map(Array.from(names.values(), name => [normalize(name),name]));
+  const uniqueNames = new Map([...history.flatMap(entry=>entry.exercises.map(ex=>ex.name)),...names.values()].map(name => [normalize(name),name]));
   const [choice,setChoice] = useState(initialExercise?normalize(initialExercise):'');
   const [chosenName,setChosenName] = useState(initialExercise??'');
   const [filter,setFilter]=useState(null);
@@ -75,7 +76,7 @@ export function Statistics({history, plans, customExercises=[], initialExercise,
   const points = history.flatMap(entry => {
     const at = new Date(entry.at);
     if (+at < cutoff) return [];
-    const rows = entry.exercises.filter(ex => normalize(names.get(ex.id) ?? ex.name) === selected).flatMap(ex => ex.rows).filter(row => row?.done && !row.warmup &&
+    const rows = entry.exercises.filter(ex => normalize(ex.name || names.get(ex.id)) === selected).flatMap(ex => ex.rows).filter(row => row?.done && !row.warmup &&
       (repFilter==='all' || Number(row.reps)===Number(repFilter)) &&
       (metric === 'reps' || (row.kg != null && row.kg !== '' && Number(row.kg) >= 0)) &&
       (metric === 'weight' || Number(row.reps) > 0));

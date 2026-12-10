@@ -50,8 +50,9 @@
     const exercises=Array.isArray(workout?.exercises)?workout.exercises:[];
     if(workout?.summary)return workout.summary;
     const sets=exercises.reduce((sum,ex)=>sum+(getRows(ex).length?getRows(ex).filter(row=>row&&row.done!==false).length:getSetCount(ex)),0);
-    const volume=exercises.reduce((sum,ex)=>sum+getRows(ex).filter(row=>row&&row.done!==false&&!row.warmup).reduce((subtotal,row)=>subtotal+Math.max(0,Number(row?.kg??row?.weight)||0)*Math.max(0,Number(row?.reps)||0),0),0);
-    return { exercises:exercises.length,sets,volume };
+    const workingRows=exercises.flatMap(getRows).filter(row=>row&&row.done!==false&&!row.warmup);
+    const volume=workingRows.reduce((sum,row)=>sum+(Math.max(0,Number(row?.kg??row?.weight)||0)+Math.max(0,Number(row?.extraKg)||0))*Math.max(0,Number(row?.reps)||0),0);
+    return { exercises:exercises.length,sets,volume,unknownExtra:workingRows.some(row=>Number(row.extraPlates)>0) };
   };
   const timeLabel = seconds => { const min=Math.max(1,Math.round((Number(seconds)||0)/60)); return min>=60?`${Math.floor(min/60)} h ${min%60} min`:`${min} Min.`; };
   const openModal = (type,data,from=view) => { modal={type,data}; returnView=from; render(); };
@@ -64,14 +65,14 @@
       ? `<span class="sp-actions"><button class="sp-accept" data-action="accept" data-id="${esc(id)}" aria-label="Annehmen">✓</button><button class="sp-icon-btn" data-action="decline" data-id="${esc(id)}" aria-label="Ablehnen">×</button></span>`
       : `<button class="sp-swipe-trash" data-action="remove-open" data-id="${esc(id)}" aria-label="Freund entfernen">${icon('trash')}</button>`;
   const profileRow = (person,kind) => `<div class="sp-swipe-wrap" data-friend-row="${esc(person.id)}"><article class="sp-person" data-swipe-row="${esc(person.id)}">${profileButton(person)}${actions(person.id,kind)}</article></div>`;
-  const summaryLine = (workout,stats,showDuration=state.shareDuration) => `<div class="sp-stats"><span>${icon('lift')} ${stats.exercises} Übungen</span>${showDuration&&(workout.durationSeconds??workout.duration)!=null?`<span>${icon('clock')} ${timeLabel(workout.durationSeconds??workout.duration)}</span>`:''}<span>${stats.sets} Sätze</span>${stats.volume?`<span title="Gewicht × Wiederholungen aller abgehakten Arbeitssätze dieser Einheit, ohne Aufwärmsätze">${Math.round(stats.volume).toLocaleString('de-DE')} kg Volumen</span>`:''}</div>`;
+  const summaryLine = (workout,stats,showDuration=state.shareDuration) => `<div class="sp-stats"><span>${icon('lift')} ${stats.exercises} Übungen</span>${showDuration&&(workout.durationSeconds??workout.duration)!=null?`<span>${icon('clock')} ${timeLabel(workout.durationSeconds??workout.duration)}</span>`:''}<span>${stats.sets} Sätze</span>${stats.volume?`<span title="Gewicht × Wiederholungen aller abgehakten Arbeitssätze dieser Einheit, ohne Aufwärmsätze${stats.unknownExtra?' und ohne unbekannte Zusatzlast':''}">${Number(stats.volume).toLocaleString('de-DE',{maximumFractionDigits:2})} kg Volumen${stats.unknownExtra?' (ohne unbekannte Scheiben)':''}</span>`:stats.unknownExtra?'<span>Volumen unbekannt (Zusatzscheiben)</span>':''}</div>`;
   const exerciseDetail = (workout,level=state.shareSets?'sets':state.shareExercises?'exercises':'basic') => {
     if(level==='basic')return '<p class="sp-muted">Übungsdetails werden nicht geteilt.</p>';
     const exercises=Array.isArray(workout?.exercises)?workout.exercises:[];
     if(!exercises.length)return '<p class="sp-muted">Für dieses Training sind keine Übungsdetails gespeichert.</p>';
     return `<div class="sp-exercise-list">${exercises.map((ex,index)=>{
       const rows=getRows(ex),n=getSetCount(ex);
-      const sets=level==='sets'&&rows.length?`<ul class="sp-set-list">${rows.map((row,i)=>`<li><span>Satz ${i+1}</span><strong>${esc(row.kg??row.weight??'–')} kg · ${esc(row.reps??'–')} Wdh.</strong></li>`).join('')}</ul>`:'';
+      const sets=level==='sets'&&rows.length?`<ul class="sp-set-list">${rows.map((row,i)=>`<li><span>Satz ${i+1}${row.warmup?' · Aufwärmen':''}${row.dropSet?' · Drop-Satz':''}</span><strong>${esc(row.kg??row.weight??'–')} kg${Number(row.extraKg)>0?` + ${esc(Number(row.extraKg).toLocaleString('de-DE',{maximumFractionDigits:2}))} kg`:''}${Number(row.extraPlates)>0?` + ${esc(row.extraPlates)} Scheibe(n) (Gewicht unbekannt)`:''} · ${esc(row.reps??'–')} Wdh.</strong></li>`).join('')}</ul>`:'';
       return `<article class="sp-exercise"><div><strong>${esc(ex.name||`Übung ${index+1}`)}</strong><small>${level==='sets'?`${n} Sätze · Gewicht und Wiederholungen`:`${n} Sätze`}</small></div>${sets}</article>`;
     }).join('')}</div>`;
   };
@@ -86,12 +87,12 @@
   const progressChart = (history=null) => {
     if(!Array.isArray(history))return '<div class="sp-chart"><div class="sp-chart-title"><strong>Kraftverlauf</strong><small>Letzte 5 Trainings · Bankdrücken</small></div><svg viewBox="0 0 300 120" role="img" aria-label="Kraftverlauf"><path class="sp-chart-grid" d="M32 20H292M32 50H292M32 80H292"/><text x="0" y="23">60</text><text x="0" y="53">50</text><text x="0" y="83">40</text><path class="sp-chart-line" d="M36 82 100 70 164 75 228 49 288 28"/><circle cx="36" cy="82" r="4"/><circle cx="100" cy="70" r="4"/><circle cx="164" cy="75" r="4"/><circle cx="228" cy="49" r="4"/><circle cx="288" cy="28" r="4"/></svg><div class="sp-chart-labels"><span>Ältestes bis neuestes</span><strong>+12,5 kg</strong></div></div>';
     const recent=history.slice(0,5).reverse();
-    const target=[...recent].reverse().flatMap(workout=>workout.exercises||[]).find(ex=>getRows(ex).some(row=>Number(row.kg??row.weight)>0));
+    const target=[...recent].reverse().flatMap(workout=>workout.exercises||[]).find(ex=>getRows(ex).some(row=>row.done!==false&&!row.warmup&&Number(row.kg??row.weight)>0));
     if(!target)return '<div class="sp-chart sp-muted">Für den Kraftverlauf fehlen gespeicherte Gewichte.</div>';
     const exerciseName=String(target.name||'Übung');
     const points=recent.map((workout,index)=>{
       const ex=(workout.exercises||[]).find(item=>String(item.name||'').trim().toLowerCase()===exerciseName.trim().toLowerCase());
-      const weights=getRows(ex).map(row=>Number(row.kg??row.weight)).filter(Number.isFinite);
+      const weights=getRows(ex).filter(row=>row.done!==false&&!row.warmup).map(row=>Math.max(0,Number(row.kg??row.weight)||0)+Math.max(0,Number(row.extraKg)||0)).filter(value=>value>0);
       return weights.length?{index,value:Math.max(...weights)}:null;
     }).filter(Boolean);
     if(points.length<2)return '<div class="sp-chart sp-muted">Für den Kraftverlauf werden zwei Trainings mit '+esc(exerciseName)+' benötigt.</div>';

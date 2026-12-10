@@ -36,7 +36,7 @@ export function NumberSheet({title,value,unit,step=1,max=1800,decimal=false,clea
   const format=new Intl.NumberFormat(locale,{maximumFractionDigits:2});
   const decimalMark=locale==='en-US'?'.':',';
   const [draft,setDraft]=useState(value==null||value===''?'':String(value));
-  const [replace,setReplace]=useState(true);
+  const [replace,setReplace]=useState(false);
   const gesture=useRef(null);
   const [reelOffset,setReelOffset]=useState(0);
   const [pressed,setPressed]=useState(null);
