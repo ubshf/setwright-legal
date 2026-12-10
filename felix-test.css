@@ -44,3 +44,12 @@
 .workout-row .workout-settings-action { opacity:0; pointer-events:none; transition:opacity 160ms ease-out,transform 160ms ease-out; }
 .workout-row.equipment-swiping .workout-settings-action { opacity:var(--editor-reveal,0); }
 .workout-row.equipment-swiped .workout-settings-action { opacity:1; pointer-events:auto; }
+
+/* Keep the extra-load selector visually aligned with the standard number sheet. */
+.number-entry-sheet .number-wheel { background: transparent !important; border: 0 !important; }
+.number-entry-sheet .bottom-content { padding-top: 18px; padding-left: 12px; padding-right: 12px; }
+.number-entry-sheet .felix-mode-list { gap: 7px; margin: 0 0 5px; }
+.number-entry-sheet .felix-mode-list .outline { min-height: 42px; padding: 5px 7px; font-size: 12px; line-height: 1.15; }
+.number-entry-sheet .felix-extra-remove { margin-top: 13px; }
+.finish-hold.holding .finish-fill { transition-duration: .5s; }
+.finish-hold.holding .finish-label-inverse { transition-duration: .5s; }
