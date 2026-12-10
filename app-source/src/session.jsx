@@ -26,17 +26,17 @@ export function SetScreen({ex,rows,onRows,onCelebrate,pauseSeconds,onSetDone,uni
   const drag=useRef(null);
   const ignoreClick=useRef(false);
   const [swiped,setSwiped]=useState(null);
-  const items=Array.from({length:setCount(rows,ex)},(_,i)=>({reps:plannedReps(ex.reps),...rows?.[i]}));
+  const items=Array.from({length:setCount(rows,ex)},(_,i)=>({reps:plannedReps(ex.reps),...rows?.[i],_key:rows?.[i]?._key??`set-${i}`}));
   const update=(i,change)=>onRows(items.map((row,index)=>index===i?{...row,...change}:row));
-  const remove=i=>{onRows(items.filter((_,index)=>index!==i));setSwiped(null);setActions(null);};
-  const toggleDropSet=i=>{const row=items[i];if(row.dropSet){remove(i);return;}const half=value=>value===''||value==null?value:Number((Number(value)*.5).toFixed(2));const child={...row,kg:half(row.kg),extraKg:half(row.extraKg),extraPlates:0,done:false,warmup:false,dropSet:true};onRows([...items.slice(0,i+1),child,...items.slice(i+1)]);setActions(null);};
+  const remove=i=>{const next=items.filter((_,index)=>index!==i);if((items[i]?.dropSet||items[i+1]?.dropSet)&&next[i])next[i]={...next[i],dropSet:false};onRows(next);setSwiped(null);setActions(null);};
+  const toggleDropSet=i=>{const row=items[i];if(row.dropSet){remove(i);return;}const half=value=>value===''||value==null?value:Number((Number(value)*.5).toFixed(2));const child={...row,_key:`drop-${Date.now()}-${Math.random().toString(36).slice(2)}`,kg:half(row.kg),extraKg:half(row.extraKg),extraPlates:0,done:false,warmup:false,dropSet:true};onRows([...items.slice(0,i+1),child,...items.slice(i+1)]);setActions(null);};
   const shown=kg=>kg===''||kg==null?'':Number((Number(kg)*(unit==='lb'?pounds:1)).toFixed(2));
   const setEquipment=equipment=>{onRows(items.map(row=>({...row,equipment})));setEquipmentOpen(false);};
   return <>
     <div className="backline"><button className="circle" aria-label="Zur Trainingsübersicht" onClick={onBack}><ArrowLeft size={22}/></button><div className="workout-tools"><button className="circle" aria-label="Übungsinfo" onClick={()=>setInfo(true)}><Info size={20}/></button></div></div>
     <header className="screen-title"><h1>{exerciseDisplayName(ex.name,items[0]?.equipment)}</h1><p>{ex.reps} Wdh. · Satzpause {formatTime(pauseSeconds)}{elapsed!=null&&' · '+formatTime(elapsed)}</p></header>
     <div className="sets">
-      {items.map((row,i)=><div className={'swipe-set '+(row.dropSet||items[i+1]?.dropSet?'drop-group '+(row.dropSet?'drop-child':'drop-parent'):'')} key={i}>
+      {items.map((row,i)=><div className={'swipe-set '+(row.dropSet||items[i+1]?.dropSet?'drop-group '+(row.dropSet?'drop-child':'drop-parent'):'')} key={row._key}>
         {swiped===i&&<button className="swipe-trash" aria-label={`Satz ${i+1} entfernen`} onClick={()=>remove(i)}><Trash2 size={20}/></button>}
         <div className={'setline session-set '+(swiped===i?'swiped':'')} data-extra={row.extraPlates?`+ ${row.extraPlates} ${row.extraPlates===1?'Scheibe':'Scheiben'} · Gewicht unbekannt`:Number(row.extraKg)>0?`+ ${format.format(shown(row.extraKg))} ${unit}`:undefined} onPointerDown={e=>{drag.current={x:e.clientX,y:e.clientY};ignoreClick.current=false;}}
           onPointerUp={e=>{if(!drag.current)return;const dx=e.clientX-drag.current.x,dy=e.clientY-drag.current.y;drag.current=null;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)){ignoreClick.current=true;setSwiped(dx<0?i:null);}}}
@@ -47,7 +47,7 @@ export function SetScreen({ex,rows,onRows,onCelebrate,pauseSeconds,onSetDone,uni
           <button className="quiet set-more" aria-label={`Satz ${i+1} Optionen`} onClick={()=>setActions(i)}>···</button>
         </div>
       </div>)}
-      <button className="outline add-set" onClick={()=>onRows([...items,{}])}><Plus size={19}/> Satz hinzufügen</button>
+      <button className="outline add-set" onClick={()=>onRows([...items,{_key:`set-${Date.now()}-${Math.random().toString(36).slice(2)}`}])}><Plus size={19}/> Satz hinzufügen</button>
     </div>
     {editing&&<NumberSheet title={editing.field==='kg'?'Gewicht':'Wiederholungen'} wheelOnly value={editing.field==='kg'?shown(items[editing.i].kg):items[editing.i].reps} step={editing.field==='kg'?.5:1} max={editing.field==='kg'?3000:999} decimal clear onClose={()=>setEditing(null)} onSave={value=>{update(editing.i,{[editing.field]:editing.field==='kg'&&value!==''?Number((value/(unit==='lb'?pounds:1)).toFixed(8)):value});setEditing(null);}}/>}
     {actions!==null&&<BottomSheet title="Satzoptionen" onClose={()=>setActions(null)}>{!items[actions].dropSet&&!items[actions].warmup&&<button className="outline" onClick={()=>{update(actions,{warmup:true,dropSet:false});setActions(null);}}>Als Aufwärmsatz markieren</button>}{!items[actions].dropSet&&<button className="outline" onClick={()=>toggleDropSet(actions)}>Drop-Satz hinzufügen</button>}<button className="outline" onClick={()=>{const row=items[actions];setExtraMode(row.extraPlates?'plates':Number(row.extraKg)>0?'kg':'none');setExtraAmount(row.extraPlates?String(row.extraPlates):Number(row.extraKg)>0?String(shown(row.extraKg)):'');setExtra(actions);setActions(null);}}>Zusatzgewicht</button><button className="danger" onClick={()=>remove(actions)}>Satz entfernen</button></BottomSheet>}

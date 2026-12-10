@@ -17,6 +17,11 @@
 .drop-parent:after{content:"";position:absolute;left:16px;right:16px;bottom:0;border-bottom:1px solid color-mix(in srgb,var(--line),white 12%)}
 .drop-child{border-bottom:1px solid color-mix(in srgb,var(--line),white 14%);border-radius:0 0 17px 17px;margin-bottom:12px}
 .drop-group .session-set{background:transparent}
+.drop-group{position:relative;z-index:1;overflow:visible;margin-inline:-16px;padding-inline:16px;border:0;border-radius:0;background:rgba(7,12,18,.48)}
+.drop-parent{margin-bottom:0;border:0;border-radius:0;box-shadow:inset 0 1px color-mix(in srgb,var(--line),white 16%)}
+.drop-parent:after{display:none}
+.drop-child{margin-bottom:12px;border:0;border-radius:0;box-shadow:inset 0 -1px color-mix(in srgb,var(--line),white 16%)}
+.drop-group .session-set{background:transparent}
 .drop-child .tick.drop-set-mark{font-size:22px;font-weight:550;line-height:1}
 .training-active:has(.simple-form):has(.delete-plan) .workout-tools{display:flex;gap:8px}
 .training-active:has(.simple-form):has(.delete-plan) .workout-tools .delete-plan{display:none!important}
