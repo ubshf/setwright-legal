@@ -3,19 +3,28 @@
   background: color-mix(in srgb, #a23a45 26%, var(--paper));
   border-color: #e48c9977;
 }
-.session-set[data-extra]::after {
-  content: attr(data-extra);
-  grid-column: 2 / -1;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.3;
-  margin-top: -5px;
-  overflow-wrap: anywhere;
-}
-.session-set:has(.drop-set-mark) { padding-left: 5px; }
-.session-set .drop-set-mark { color: var(--accent); }
+.session-set .extra-load-badge { position:absolute; z-index:2; right:4px; top:-11px; max-width:76px; padding:2px 5px; border:1px solid var(--line); border-radius:7px; background:var(--paper); color:var(--ink); font-size:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
+.session-set .weight-with-extra { position:relative; min-width:0; }
+.session-set .weight-with-extra .value-pad { width:100%; padding-right:12px; }
+.session-set .drop-set-mark { color: var(--accent); font-size: 24px; font-weight: 850; }
+.sp-login-composer { width: 100%; justify-content: center; text-align: center; font-weight: 700; }
+.session-set .value-pad { min-width: 0; }
+.session-set .value-pad[aria-label*="Gewicht bearbeiten"] { position: relative; }
 .felix-mode-list, .felix-equipment-list { display: grid; gap: 8px; }
 .felix-mode-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.felix-mode-list.two-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.felix-extra-controls { display:grid; grid-template-columns:52px 1fr 52px; gap:8px; align-items:center; margin:15px 0; }
+.felix-extra-controls button { min-height:50px; }
+.felix-extra-controls input { margin:0; text-align:center; }
+.felix-extra-remove { margin-top:8px; }
+.finish-hold { position:relative; overflow:hidden; touch-action:none; }
+.finish-hold .finish-fill { position:absolute; inset:0; width:0; background:#fff; pointer-events:none; }
+.finish-hold.holding .finish-fill { width:100%; transition:width 2s linear; }
+.finish-hold .finish-label { position:relative; z-index:1; }
+.finish-hold .finish-label-inverse { position:absolute; inset:0; z-index:2; display:grid; place-items:center; color:#15202a; clip-path:inset(0 100% 0 0); pointer-events:none; }
+.finish-hold.holding .finish-label-inverse { clip-path:inset(0 0 0 0); transition:clip-path 2s linear; }
+.saved-workout-row { display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; margin:8px 0; }
+.saved-workout-row input { min-width:0; }
 .felix-mode-list .outline { min-width: 0; padding: 8px; min-height: 50px; font-size: 13px; }
 .felix-mode-list .outline[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
 .felix-equipment-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }

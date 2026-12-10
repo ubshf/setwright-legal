@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Check } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Check, Trash2 } from 'lucide-react';
 import { BottomSheet } from './sheet';
 import { ExerciseLibrary } from './library';
 import { PreferenceChoice } from './preference-choice';
@@ -17,7 +17,7 @@ const monthCells = month => {
   return Array.from({length:Math.ceil((offset+length)/7)*7},(_,i) => new Date(month.getFullYear(),month.getMonth(),i-offset+1));
 };
 
-export function CalendarView({history, plans, onPlan, unit='kg', compact=false}) {
+export function CalendarView({history, plans, onPlan, onSession, unit='kg', compact=false}) {
   const locale=currentLocale();
   const monthTitle = new Intl.DateTimeFormat(locale, { month:'long',year:'numeric' });
   const longDate = new Intl.DateTimeFormat(locale, { dateStyle:'full' });
@@ -39,7 +39,7 @@ export function CalendarView({history, plans, onPlan, unit='kg', compact=false})
       })}
     </div>
     <section className={compact?'calendar-list':'sheet preferences calendar-list'}><h2>{longDate.format(selected)}</h2>
-      {false&&sessions.map(item => <details key={item.id}><summary>{item.name} · {item.sets} Sätze{item.durationSeconds!=null&&' · '+formatTime(item.durationSeconds)}</summary>{item.exercises.map(ex => <p key={ex.id}>{ex.name}<br/>{ex.rows.filter(row=>row?.done).map((row,i)=><span key={i}>{i?' · ':''}{row.kg!==''&&row.kg!=null?number.format(Number(row.kg)*(unit==='lb'?2.2046226218:1))+' '+unit+' × ':''}{row.reps||'–'} Wdh.{row.warmup?' (Warm-up)':''}</span>)}</p>)}</details>)}
+      {sessions.map(item=><button type="button" className="outline full" key={item.id} onClick={()=>onSession?.(item)}>{item.name} · {item.sets} Sätze{item.durationSeconds!=null&&' · '+formatTime(item.durationSeconds)} <ChevronRight size={17}/></button>)}
       {!compact&&!sessions.length && !scheduled.length && <p>Kein Training</p>}
       {scheduled.map(plan => <button className="outline" key={plan.id} onClick={() => onPlan(plan.id)}>{plan.name} öffnen <ChevronRight size={17}/></button>)}
     </section>
