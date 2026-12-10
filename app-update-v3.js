@@ -1,5 +1,5 @@
 (() => {
-  const BUILD = '2026-12-10-workout-editor-dropset-ui3';
+  const BUILD = '2026-12-10-workout-plan-runtime-fix1';
   if (!('serviceWorker' in navigator)) return;
   let registration, bar, label, button, checking = false, applying = false;
   const en = () => document.documentElement.lang === 'en' || document.querySelector('h1')?.textContent?.includes('Your');
