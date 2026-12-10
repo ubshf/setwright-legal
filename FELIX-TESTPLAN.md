@@ -3,7 +3,7 @@
 Baseline: production main 9fb29a21870c5241024e5e3d9cd0c53a75d72de4 (Social 6).
 Branch: test/felix-feedback-20261210. No merge or production deployment authorized for this test track.
 
-## Implemented in test build 3
+## Implemented in test build 4
 
 Direct repetition entry accepts decimal values, including 7.5. The first keypad press appends to the displayed wheel value instead of clearing it; a comma can follow the existing value. The repetition wheel still advances in whole steps; weight wheel behavior is unchanged. Existing autosave stores the numeric value without rounding. The change is present both in the delivered bundle and the corresponding source declaration; rebuilding the whole app from the archived source is not part of this test.
 
