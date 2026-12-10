@@ -20,10 +20,10 @@
 .finish-hold { position:relative; overflow:hidden; touch-action:none; }
 .finish-hold,.finish-hold * { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
 .finish-hold .finish-fill { position:absolute; inset:0; width:0; background:#fff; pointer-events:none; }
-.finish-hold.holding .finish-fill { width:100%; transition:width 1.5s linear; }
+.finish-hold.holding .finish-fill { width:100%; transition:width 1s linear; }
 .finish-hold .finish-label { position:relative; z-index:1; }
 .finish-hold .finish-label-inverse { position:absolute; inset:0; z-index:2; display:grid; place-items:center; color:#15202a; clip-path:inset(0 100% 0 0); pointer-events:none; }
-.finish-hold.holding .finish-label-inverse { clip-path:inset(0 0 0 0); transition:clip-path 1.5s linear; }
+.finish-hold.holding .finish-label-inverse { clip-path:inset(0 0 0 0); transition:clip-path 1s linear; }
 .saved-workout-row { display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; margin:8px 0; }
 .saved-workout-row input { min-width:0; }
 .workout-row:not([data-edit-id]) { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
@@ -39,3 +39,8 @@
 .felix-equipment-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .felix-number-input { width: 100%; min-height: 48px; margin-block: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); color: var(--ink); font-size: 16px; }
 .felix-entry { margin-top: 6px; color: var(--muted); font-size: 13px; }
+
+.workout-row.equipment-swiping>.workout-progress,.workout-row.equipment-swiping>.row-open,.workout-row.equipment-swiping>.editor-delete-action,.workout-row.equipment-swiping>.workout-settings-action { transition:none !important; }
+.workout-row .workout-settings-action { opacity:0; pointer-events:none; transition:opacity 160ms ease-out,transform 160ms ease-out; }
+.workout-row.equipment-swiping .workout-settings-action { opacity:var(--editor-reveal,0); }
+.workout-row.equipment-swiped .workout-settings-action { opacity:1; pointer-events:auto; }
