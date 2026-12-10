@@ -1,4 +1,9 @@
 (() => {
+  const lockPortrait = () => {
+    try { screen.orientation?.lock?.('portrait')?.catch(() => {}); } catch {}
+  };
+  lockPortrait();
+  document.addEventListener('pointerup', lockPortrait, {once:true});
   const sync = () => {
     const main = document.querySelector('.training-active');
     const original = main?.querySelector('.workout-tools .delete-plan');
