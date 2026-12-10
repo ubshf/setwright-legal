@@ -1,0 +1,26 @@
+/* Keep plan editing compact: fields and destructive action only. */
+.training-active:has(.simple-form){position:fixed!important;top:50%!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%);width:min(520px,calc(100vw - 28px));max-height:min(78dvh,680px);overflow:auto;overscroll-behavior:contain;border:1px solid color-mix(in srgb,var(--line),white 18%);border-radius:26px;background:color-mix(in srgb,var(--paper),transparent 8%);-webkit-backdrop-filter:blur(24px) saturate(130%);backdrop-filter:blur(24px) saturate(130%);box-shadow:0 24px 70px #0008;z-index:80;padding:22px 20px calc(24px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom)))}
+.training-active:has(.simple-form) .training-grip,.training-active:has(.simple-form) .workout-rows,.training-active:has(.simple-form) .add-exercise{display:none!important}
+.training-active:has(.simple-form) .screen-title{margin:8px 0 16px}
+.training-active:has(.simple-form) .simple-form{display:grid;gap:12px}
+.training-active:has(.simple-form) .simple-form h1{font-size:23px;letter-spacing:-.04em}
+.training-active:has(.simple-form) .simple-form label{display:grid;gap:7px;color:var(--muted);font-size:13px;font-weight:650}
+.training-active:has(.simple-form) .simple-form input{width:100%;min-height:48px;padding:0 13px;border:1px solid var(--line);border-radius:15px;background:color-mix(in srgb,var(--canvas),white 5%);color:var(--ink)}
+.training-active:has(.simple-form) .simple-form .pref-row{min-height:50px;border:1px solid var(--line);border-radius:15px;padding:0 14px}
+.training-active:has(.simple-form) .backline{margin:0 0 8px}
+.training-active:has(.simple-form) .workout-tools{display:flex;gap:8px}
+.training-active:has(.simple-form) .workout-tools .delete-plan{color:#ff879b;background:color-mix(in srgb,#9e2940 22%,var(--raised));border-color:#e7758855}
+.training-active:has(.simple-form) .workout-tools .primary{min-width:94px}
+.training-active:has(.simple-form) .training-backdrop{background:#050a10b8;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.drop-group{border-inline:1px solid color-mix(in srgb,var(--line),white 14%);background:color-mix(in srgb,var(--paper),transparent 48%)}
+.drop-parent{border-top:1px solid color-mix(in srgb,var(--line),white 14%);border-radius:17px 17px 0 0;margin-bottom:0;position:relative}
+.drop-parent:after{content:"";position:absolute;left:16px;right:16px;bottom:0;border-bottom:1px solid color-mix(in srgb,var(--line),white 12%)}
+.drop-child{border-bottom:1px solid color-mix(in srgb,var(--line),white 14%);border-radius:0 0 17px 17px;margin-bottom:12px}
+.drop-group .session-set{background:transparent}
+.drop-child .tick.drop-set-mark{font-size:22px;font-weight:550;line-height:1}
+.training-active:has(.simple-form) .workout-tools{display:flex;gap:8px}
+.training-active:has(.simple-form) .workout-tools .delete-plan{display:none!important}
+.plan-delete-wide{width:100%;min-height:48px;margin-top:3px;color:#ff879b;background:color-mix(in srgb,#9e2940 24%,var(--raised));border:1px solid #e7758855;border-radius:15px;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:700}
+.plan-delete-wide svg{width:18px;height:18px}
+body:has(.training-active .simple-form) .training-backdrop{background:#050a10b8;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.drop-parent{padding-bottom:0}

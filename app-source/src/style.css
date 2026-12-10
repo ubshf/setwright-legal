@@ -13,3 +13,10 @@ fieldset { min-width: 0; margin: 0; border: 1px solid var(--line); border-radius
 .editor-ex-head { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
 .editor-fields .inline-label { display: flex; gap: 6px; align-items: center; width: fit-content; }
 .inline-label input { accent-color: var(--ink); }
+.drop-group{border-inline:1px solid color-mix(in srgb,var(--line),white 14%);background:color-mix(in srgb,var(--paper),transparent 48%)}
+.drop-parent{border-top:1px solid color-mix(in srgb,var(--line),white 14%);border-radius:17px 17px 0 0;margin-bottom:0;position:relative}
+.drop-parent:after{content:"";position:absolute;left:16px;right:16px;bottom:0;border-bottom:1px solid color-mix(in srgb,var(--line),white 12%)}
+.drop-child{border-bottom:1px solid color-mix(in srgb,var(--line),white 14%);border-radius:0 0 17px 17px;margin-bottom:12px}
+.drop-group .session-set{background:transparent}
+.plan-settings-name{display:grid;gap:7px;color:var(--muted);font-size:13px;font-weight:650}
+.plan-settings-name input{width:100%;min-height:48px;padding:0 13px;border:1px solid var(--line);border-radius:15px;background:color-mix(in srgb,var(--canvas),white 5%);color:var(--ink)}
