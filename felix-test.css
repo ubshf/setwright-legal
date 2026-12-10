@@ -3,7 +3,7 @@
   background: color-mix(in srgb, #a23a45 26%, var(--paper));
   border-color: #e48c9977;
 }
-.session-set .extra-load-badge { position:absolute; z-index:2; right:3px; top:-12px; max-width:88px; min-height:27px; padding:4px 8px; border:1px solid color-mix(in srgb,var(--line),white 16%); border-radius:10px; background:linear-gradient(145deg,color-mix(in srgb,var(--raised),white 7%),var(--paper)); color:var(--ink); font-size:13px; font-weight:680; box-shadow:inset 0 1px 0 #ffffff28,0 3px 8px #00000020; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
+.session-set .extra-load-badge { position:absolute; z-index:2; right:4px; top:1px; max-width:76px; padding:2px 6px; border:1px solid color-mix(in srgb,var(--line),white 16%); border-radius:8px; background:color-mix(in srgb,var(--paper),transparent 14%); color:var(--ink); font-size:10px; font-weight:650; box-shadow:inset 0 1px 0 #ffffff20,0 3px 8px #00000020; -webkit-backdrop-filter:blur(12px) saturate(130%); backdrop-filter:blur(12px) saturate(130%); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
 .session-set .weight-with-extra { position:relative; min-width:0; }
 .session-set .weight-with-extra .value-pad { width:100%; padding-right:12px; }
 .session-set .drop-set-mark { color: var(--accent); font-size: 22px; font-weight: 500; }
@@ -20,10 +20,10 @@
 .finish-hold { position:relative; overflow:hidden; touch-action:none; }
 .finish-hold,.finish-hold * { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
 .finish-hold .finish-fill { position:absolute; inset:0; width:0; background:#fff; pointer-events:none; }
-.finish-hold.holding .finish-fill { width:100%; transition:width 1s linear; }
+.finish-hold.holding .finish-fill { width:100%; transition:width 1.5s linear; }
 .finish-hold .finish-label { position:relative; z-index:1; }
 .finish-hold .finish-label-inverse { position:absolute; inset:0; z-index:2; display:grid; place-items:center; color:#15202a; clip-path:inset(0 100% 0 0); pointer-events:none; }
-.finish-hold.holding .finish-label-inverse { clip-path:inset(0 0 0 0); transition:clip-path 1s linear; }
+.finish-hold.holding .finish-label-inverse { clip-path:inset(0 0 0 0); transition:clip-path 1.5s linear; }
 .saved-workout-row { display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; margin:8px 0; }
 .saved-workout-row input { min-width:0; }
 .workout-row:not([data-edit-id]) { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
