@@ -3,10 +3,10 @@
   background: color-mix(in srgb, #a23a45 26%, var(--paper));
   border-color: #e48c9977;
 }
-.session-set .extra-load-badge { position:absolute; z-index:2; right:4px; top:-11px; max-width:76px; padding:2px 5px; border:1px solid var(--line); border-radius:7px; background:var(--paper); color:var(--ink); font-size:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
+.session-set .extra-load-badge { position:absolute; z-index:2; right:3px; top:-12px; max-width:88px; min-height:27px; padding:4px 8px; border:1px solid color-mix(in srgb,var(--line),white 16%); border-radius:10px; background:linear-gradient(145deg,color-mix(in srgb,var(--raised),white 7%),var(--paper)); color:var(--ink); font-size:13px; font-weight:680; box-shadow:inset 0 1px 0 #ffffff28,0 3px 8px #00000020; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
 .session-set .weight-with-extra { position:relative; min-width:0; }
 .session-set .weight-with-extra .value-pad { width:100%; padding-right:12px; }
-.session-set .drop-set-mark { color: var(--accent); font-size: 24px; font-weight: 850; }
+.session-set .drop-set-mark { color: var(--accent); font-size: 22px; font-weight: 500; }
 .sp-login-composer { width: 100%; justify-content: center; text-align: center; font-weight: 700; }
 .session-set .value-pad { min-width: 0; }
 .session-set .value-pad[aria-label*="Gewicht bearbeiten"] { position: relative; }
@@ -18,16 +18,20 @@
 .felix-extra-controls input { margin:0; text-align:center; }
 .felix-extra-remove { margin-top:8px; }
 .finish-hold { position:relative; overflow:hidden; touch-action:none; }
+.finish-hold,.finish-hold * { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
 .finish-hold .finish-fill { position:absolute; inset:0; width:0; background:#fff; pointer-events:none; }
-.finish-hold.holding .finish-fill { width:100%; transition:width 2s linear; }
+.finish-hold.holding .finish-fill { width:100%; transition:width 1s linear; }
 .finish-hold .finish-label { position:relative; z-index:1; }
 .finish-hold .finish-label-inverse { position:absolute; inset:0; z-index:2; display:grid; place-items:center; color:#15202a; clip-path:inset(0 100% 0 0); pointer-events:none; }
-.finish-hold.holding .finish-label-inverse { clip-path:inset(0 0 0 0); transition:clip-path 2s linear; }
+.finish-hold.holding .finish-label-inverse { clip-path:inset(0 0 0 0); transition:clip-path 1s linear; }
 .saved-workout-row { display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; margin:8px 0; }
 .saved-workout-row input { min-width:0; }
-.workout-row.equipment-swiped { padding-right: 0; }
-.workout-row .workout-equipment-action { font-size: 19px; flex: 0 0 40px; }
-.workout-row .workout-remove-action { color:#ff9a9e; font-size:12px; flex:0 0 54px; }
+.workout-row:not([data-edit-id]) { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+.workout-row.equipment-swiped { --editor-reveal:1; padding-right: 0; }
+.workout-row.equipment-swiped > .editor-delete-action { opacity:1; pointer-events:auto; transform:translateY(-50%); right:52px; }
+.workout-row .workout-settings-action { position:absolute; right:0; top:50%; transform:translateY(-50%); z-index:3; display:grid; place-items:center; width:44px; height:44px; min-height:44px; padding:0; border:1px solid #e0eef041; border-radius:16px; background:linear-gradient(145deg,#e1f3f42c,#15232d80); color:var(--ink); box-shadow:inset 0 1px 0 #ffffff42,0 5px 13px #0000001f; -webkit-backdrop-filter:blur(17px) saturate(130%); backdrop-filter:blur(17px) saturate(130%); }
+.workout-row .editor-delete-action { color:#ff8297; }
+.workout-tools .discard-session { width:46px; height:46px; border-radius:16px; color:#ff9a9e; background:linear-gradient(145deg,#a23a4540,var(--paper)); border-color:#e48c9977; box-shadow:inset 0 1px 0 #ffffff24; }
 .saved-rest-field { display:grid; gap:5px; font-size:13px; color:var(--muted); margin:9px 0; }
 .saved-rest-field input,.saved-workout-row input { width:68px; min-height:36px; border:1px solid var(--line); border-radius:9px; background:var(--raised); color:var(--ink); padding:4px 6px; }
 .felix-mode-list .outline { min-width: 0; padding: 8px; min-height: 50px; font-size: 13px; }
