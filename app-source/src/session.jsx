@@ -26,7 +26,7 @@ export function SetScreen({ex,rows,onRows,onCelebrate,pauseSeconds,onSetDone,uni
   const drag=useRef(null);
   const ignoreClick=useRef(false);
   const [swiped,setSwiped]=useState(null);
-  const items=Array.from({length:setCount(rows,ex)},(_,i)=>({reps:plannedReps(ex.reps),...rows?.[i],_key:rows?.[i]?._key??`set-${i}`}));
+  const items=Array.from({length:setCount(rows,ex)},(_,i)=>{const {done,warmup,dropSet,_key,...defaults}=ex.lastValues?.[i]??{};return {reps:plannedReps(ex.reps),...defaults,...rows?.[i],_key:rows?.[i]?._key??`set-${i}`};});
   const update=(i,change)=>onRows(items.map((row,index)=>index===i?{...row,...change}:row));
   const remove=i=>{let end=i+1;if(!items[i]?.dropSet)while(items[end]?.dropSet)end++;onRows([...items.slice(0,i),...items.slice(end)]);setSwiped(null);setActions(null);};
   const toggleDropSet=i=>{let source=i;while(items[source+1]?.dropSet)source++;const row=items[source];const half=value=>value===''||value==null?value:Number((Number(value)*.5).toFixed(2));const child={...row,_key:`drop-${Date.now()}-${Math.random().toString(36).slice(2)}`,kg:half(row.kg),extraKg:half(row.extraKg),extraPlates:0,done:false,warmup:false,dropSet:true};onRows([...items.slice(0,source+1),child,...items.slice(source+1)]);setActions(null);};

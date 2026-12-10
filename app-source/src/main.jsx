@@ -177,7 +177,8 @@ function App() {
   };
   const updateRows = (id, rows) => {
     setFinished(false);
-    setData(current => ({ ...current, sessions: { ...current.sessions, [active]: { ...current.sessions[active], [id]: rows } } }));
+    const lastValues=rows.map(row=>{const {done,warmup,dropSet,_key,...values}=row??{};return values;});
+    setData(current => ({ ...current, plans:current.plans.map(plan=>plan.id!==active?plan:{...plan,exercises:plan.exercises.map(ex=>ex.id!==id?ex:{...ex,lastValues})}), sessions: { ...current.sessions, [active]: { ...current.sessions[active], [id]: rows } } }));
   };
   const clearSession=()=>{
     setData(current=>{const clocks={...current.clocks},sessions={...current.sessions};delete clocks[active];delete sessions[active];return {...current,clocks,sessions};});
