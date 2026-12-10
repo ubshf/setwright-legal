@@ -56,9 +56,15 @@
 .finish-hold.holding .finish-fill { transition-duration: .5s; }
 .finish-hold.holding .finish-label-inverse { transition-duration: .5s; }
 
-.saved-workout-action { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:3px 0 10px; padding:10px 12px; border:1px solid var(--line); border-radius:14px; background:var(--raised); }
-.saved-workout-action strong { font-size:14px; font-weight:650; }
-.saved-workout-trash { color:#ff8297; border-color:#e48c9977; background:color-mix(in srgb,#a23a45 22%,var(--paper)); }
+.saved-workout-action { display:flex; justify-content:flex-end; margin:0 0 8px; padding:0; border:0; background:transparent; }
+.saved-workout-delete-link { display:inline-flex; align-items:center; gap:7px; min-height:36px; border:0; border-radius:10px; padding:6px 9px; color:#ff9a9e; background:transparent; box-shadow:none; font-size:13px; font-weight:650; }
+.saved-workout-delete-link:active { background:#e48c9918; }
+.saved-workout-exercise { margin:9px 0; padding:12px 13px; border-radius:16px; border-color:color-mix(in srgb,var(--line),white 10%); background:color-mix(in srgb,var(--paper),var(--ink) 4%); }
+.saved-workout-exercise h3 { margin:0 0 8px; font-size:16px; }
+.saved-workout-row { grid-template-columns:minmax(65px,.8fr) minmax(0,1.2fr); gap:8px; margin:0; padding:7px 0; border-top:1px solid color-mix(in srgb,var(--line),transparent 20%); }
+.saved-workout-row>span:first-child { color:var(--muted); font-size:12px; font-weight:650; }
+.saved-workout-row>span:last-child { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:4px; min-width:0; color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+.saved-workout-row input { width:54px; min-height:34px; text-align:center; font-size:14px; background:color-mix(in srgb,var(--canvas),var(--ink) 7%); }
 
 /* Shared segmented control used in the Friends request sheet and extra-load sheet. */
 .sp-request-tabs { display:grid; grid-template-columns:1fr 1fr; flex:none; margin:0 0 14px; border:1px solid rgba(191,220,234,.2); border-radius:15px; overflow:hidden; background:rgba(5,12,18,.24); }

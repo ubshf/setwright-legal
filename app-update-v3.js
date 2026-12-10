@@ -1,5 +1,5 @@
 (() => {
-  const BUILD = '2026-12-10-felix-test12';
+  const BUILD = '2026-12-10-felix-test15';
   if (!('serviceWorker' in navigator)) return;
   let registration, bar, label, button, checking = false, applying = false;
   const en = () => document.documentElement.lang === 'en' || document.querySelector('h1')?.textContent?.includes('Your');
@@ -44,9 +44,10 @@
     checking = true;
     try {
       const latest = await version();
-      if (latest !== BUILD) { show(); await registration.update(); }
-      else if (!registration.waiting && !registration.installing) hide();
-      else if (registration.waiting) show();
+      const activeBuild = await workerBuild(registration.active);
+      const current = activeBuild || BUILD;
+      if (latest !== current) { show(); await registration.update(); }
+      else hide();
     } catch { /* Offline operation retains the installed version. */ }
     finally { checking = false; }
   }
@@ -148,7 +149,7 @@
     registration = value;
     registration.addEventListener('updatefound', () => {
       const worker = registration.installing;
-      installed(worker).then(() => { if (!applying && registration.waiting) show(); }).catch(() => {});
+      installed(worker).then(() => { if (!applying) check(); }).catch(() => {});
     });
     check(); setInterval(check, 60000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
