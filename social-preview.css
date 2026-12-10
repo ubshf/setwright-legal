@@ -279,3 +279,6 @@ nav.tabbar.glass-dock [data-social-tab] svg { width:23px;height:23px;fill:none;s
 .sp-attach-button small { font-size:9px;line-height:12px;color:var(--muted);pointer-events:none; }
 .sp-attach-button:has(input:disabled) { opacity:.45;cursor:default; }
 .sp-thumb-open img,.sp-attachment-viewer > img,.sp-file img { transform:none;image-orientation:from-image; }
+
+.sp-attach-button [data-attachment-count][hidden] { display:none; }
+.sp-attach-button:has([data-attachment-count][hidden]) { grid-template-rows:1fr; }
