@@ -3,13 +3,13 @@
 Baseline: production main 9fb29a21870c5241024e5e3d9cd0c53a75d72de4 (Social 6).
 Branch: test/felix-feedback-20261210. No merge or production deployment authorized for this test track.
 
-## Implemented in test build 4
+## Implemented in test build 5
 
 Direct repetition entry accepts decimal values, including 7.5. The first keypad press appends to the displayed wheel value instead of clearing it; a comma can follow the existing value. The repetition wheel still advances in whole steps; weight wheel behavior is unchanged. Existing autosave stores the numeric value without rounding. The change is present both in the delivered bundle and the corresponding source declaration; rebuilding the whole app from the archived source is not part of this test.
 
 Extra load per set is available from the existing set-options sheet. A known decimal load is stored as `extraKg`; an unknown plate count is stored as `extraPlates`, without guessing its mass. The current row and completed history retain these fields. The Social workout summary shows partial volume if unknown plates are present; the workout detail shows the extra load. Stats add known extra kg exactly once and omit warm-up sets, while drop sets count as performed working sets. Warm-up, drop-set and equipment state persist into saved rows. Equipment is chosen through the exercise info sheet from presets or entered as a custom name/grip. The exercise name reflects it in the current training and history; the statistics list treats the named variant separately.
 
-A small red cancel control appears beside Finish only after Start. It opens the existing discard confirmation. Finish saves immediately. The normal workout layout and Dock are otherwise untouched.
+A small red cancel control appears beside Finish only after Start. It opens the existing discard confirmation. Finish saves immediately when at least one set is complete; without a completed set, the existing confirmation still explains the empty entry. The normal workout layout and Dock are otherwise untouched.
 
 Verified locally with the actual app UI and seeded local-only data: entering `,5` after the displayed `10` stores 10.5; 80 kg plus 0.25 kg is saved; a warm-up and a drop set retain their marks; unknown plates remain a count; equipment appears in saved exercise names. These values also survive in the next session's remembered rows. The statistics example (80.25×10.5 + 70×7) displays 1,332.63 kg and excludes an 80×10 warm-up. It flags the unknown add-on load. After reload, the saved workout still marks the correct calendar day. Cancellation leaves the active workout intact; confirming discard removes it. No browser check writes production data.
 

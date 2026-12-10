@@ -82,7 +82,7 @@ change('name:e.name,rows:et[e.id]??[]',
 change('(0,n.jsx)(`strong`,{children:t.name}),(0,n.jsxs)(`small`,{children:[Lf(a,t)',
        '(0,n.jsx)(`strong`,{children:felixExerciseName(t.name,a?.[0]?.equipment)}),(0,n.jsxs)(`small`,{children:[Lf(a,t)')
 change('children:(0,n.jsx)(`button`,{className:Ft?`outline`:`primary`,onClick:Ft?It:nt,children:Ft?`Fertig`:Pt?`Laufendes Training öffnen`:`Start`})',
-       'children:[Ft&&(0,n.jsx)(`button`,{className:`circle discard-session`,"aria-label":`Einheit verwerfen`,onClick:()=>qe(`discard`),children:(0,n.jsx)(`svg`,{width:19,height:19,viewBox:`0 0 24 24`,fill:`none`,stroke:`currentColor`,strokeWidth:2,strokeLinecap:`round`,children:(0,n.jsx)(`path`,{d:`M18 6 6 18 M6 6 18 18`})})}),(0,n.jsx)(`button`,{className:Ft?`outline`:`primary`,onClick:Ft?St:nt,children:Ft?`Fertig`:Pt?`Laufendes Training öffnen`:`Start`})]')
+       'children:[Ft&&(0,n.jsx)(`button`,{className:`circle discard-session`,"aria-label":`Einheit verwerfen`,onClick:()=>qe(`discard`),children:(0,n.jsx)(`svg`,{width:19,height:19,viewBox:`0 0 24 24`,fill:`none`,stroke:`currentColor`,strokeWidth:2,strokeLinecap:`round`,children:(0,n.jsx)(`path`,{d:`M18 6 6 18 M6 6 18 18`})})}),(0,n.jsx)(`button`,{className:Ft?`outline`:`primary`,onClick:Ft?ft?St:It:nt,children:Ft?`Fertig`:Pt?`Laufendes Training öffnen`:`Start`})]')
 change('Ke===`discard`&&(0,n.jsxs)(hl,{title:`Einheit verwerfen?`,onClose:()=>qe(`choose`)',
        'Ke===`discard`&&(0,n.jsxs)(hl,{title:`Einheit verwerfen?`,onClose:()=>qe(!1)')
 change('onClick:()=>qe(`choose`),children:`Zurück`',
