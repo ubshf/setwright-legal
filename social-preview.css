@@ -242,9 +242,10 @@ nav.tabbar.glass-dock [data-social-tab] svg { width:23px;height:23px;fill:none;s
 .social-preview-screen .sp-scroll-top { bottom:var(--social-scroll-button-bottom,calc(85px + env(safe-area-inset-bottom,0px))); }
 .social-preview-screen:not([hidden]) { z-index:55; }
 .social-preview-screen:not([hidden])::before { content:"";position:fixed;z-index:2;inset:auto 0 0;height:var(--social-mask-height,300px);background:#0b141b;pointer-events:none; }
+body:has(> .social-preview-screen:not([hidden])) .app { z-index:56;pointer-events:none; }
+body:has(> .social-preview-screen:not([hidden])) .app nav.tabbar.glass-dock { pointer-events:auto; }
 .social-preview-screen .sp-content { padding-bottom:calc(380px + env(safe-area-inset-bottom,0px)); }
 .social-preview-screen .sp-composer { background:#0b141b !important;-webkit-backdrop-filter:none;backdrop-filter:none; }
-:root:has(.social-preview-screen:not([hidden])) .app nav.tabbar.glass-dock { background:#101a22 !important;background-image:linear-gradient(160deg,#1a2934,#101a22 72%) !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important; }
 .sp-login-composer { justify-content:center; }
 .sp-login-composer button { width:auto;padding:0 16px;font:inherit;font-weight:600; }
 
