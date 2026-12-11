@@ -268,6 +268,13 @@ export function useAccount(data, restore) {
       lock.current = true;
       setBusy(true);
       try {
+        const mediaBucket=accountClient.storage.from('social-profile-media');
+        const {data:profileMedia,error:mediaListError}=await mediaBucket.list(user.id,{limit:1000});
+        if(mediaListError)throw mediaListError;
+        if(profileMedia?.length){
+          const {error:mediaRemoveError}=await mediaBucket.remove(profileMedia.map(file=>`${user.id}/${file.name}`));
+          if(mediaRemoveError)throw mediaRemoveError;
+        }
         const { data, error } = await accountClient.functions.invoke('delete-setwright-account', {
           body: { confirmation: 'DELETE' },
         });

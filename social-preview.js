@@ -18,7 +18,7 @@
   let pendingAttachments=[],editingAttachments=[];const signedFiles=new Map();
   let publishQueue=Promise.resolve();
   let keyboardLayout=null,searchTimer=null,searchSequence=0,refreshSequence=0,sendingMessage=false,composerDraft='',pendingMessageId=null;
-  let people=[],remotePosts=[],sessionUser=null,serverError='',editingMessage=null;
+  let people=[],remotePosts=[],sessionUser=null,serverError='',editingMessage=null,lastProfileSyncUser=null,lastProfileSyncSignature='';
   let view='feed', modal=null, returnView='feed', dock, appMain, root;
   try{if(typeof screen.orientation?.lock==='function')screen.orientation.lock('portrait').catch(()=>{});}catch{}
 
@@ -42,6 +42,9 @@
   }[name]);
   const esc = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const getPerson = id => {const person=people.find(item=>item.id===id)||SAMPLE_PEOPLE.find(item=>item.id===id);if(!person)return person;if(person.id!==sessionUser&&String(person.name||'').trim().toLowerCase()==='du')return {...person,name:person.handle||'Freund'};return person;};
+  const bannerPreset = person => ['fjord','amber','violet','forest'].includes(person?.banner)?person.banner:'fjord';
+  const isImageSource = value => typeof value==='string'&&(/^(data:image\/[a-z0-9.+-]+;base64,)/i.test(value)||/^https:\/\//i.test(value));
+  const profileBannerImage = person => isImageSource(person?.banner)?`<img class="sp-profile-banner-image" src="${esc(person.banner)}" alt="">`:'';
   const shortStatus = value => { const original=String(value||'').trim(),words=original.split(/\s+/);let result='';for(let word of words){if(!result&&Array.from(word).length>24)word=`${Array.from(word).slice(0,21).join('')}…`;const next=result?`${result} ${word}`:word;if(Array.from(next).length>48)break;result=next;}return result===original?result:`${result||Array.from(words[0]||'').slice(0,21).join('')}…`; };
   const save = patch => {state={...state,...patch};const {shareWorkouts,shareExercises,shareSets,shareDuration,shareProgress,settingsVersion}=state;localStorage.setItem(STATE_KEY,JSON.stringify({shareWorkouts,shareExercises,shareSets,shareDuration,shareProgress,settingsVersion}));render();if('reactions' in patch)syncReactions(patch.reactions).catch(showServerError);if('shareWorkouts' in patch||'shareExercises' in patch||'shareSets' in patch||'shareDuration' in patch)publishWorkout().then(refreshSocial).catch(showServerError);};
   const getHistory = () => { try { const data=JSON.parse(localStorage.getItem('satzwerk-v2')||'{}'); return Array.isArray(data.history)?data.history:[]; } catch { return []; } };
@@ -59,7 +62,7 @@
   const openModal = (type,data,from=view) => { modal={type,data}; returnView=from; render(); };
   const closeModal = () => { modal=null; render(); };
   const go = next => { modal=null; view=next; render(); };
-  const profileButton = (person,cls='') => `<button type="button" class="sp-profile-trigger ${cls}" data-profile="${esc(person.id)}"><span class="sp-avatar sp-${esc(person.banner)}">${person.avatar?`<img class="profile-avatar-image" src="${esc(person.avatar)}" alt="">`:esc(person.name.slice(0,1).toUpperCase())}</span><span class="sp-person-copy"><strong>${esc(person.name)}</strong><small>@${esc(person.handle)}${person.focus?` · ${esc(person.focus)}`:''}</small></span></button>`;
+  const profileButton = (person,cls='') => `<button type="button" class="sp-profile-trigger ${cls}" data-profile="${esc(person.id)}"><span class="sp-avatar sp-${bannerPreset(person)}">${person.avatar?`<img class="profile-avatar-image" src="${esc(person.avatar)}" alt="">`:esc(person.name.slice(0,1).toUpperCase())}</span><span class="sp-person-copy"><strong>${esc(person.name)}</strong><small>@${esc(person.handle)}${person.focus?` · ${esc(person.focus)}`:''}</small></span></button>`;
   const actions = (id,kind) => kind==='find'
     ? `<button class="sp-accept" data-action="add" data-id="${esc(id)}" aria-label="Freundschaftsanfrage senden">+</button>`
     : kind==='request'
@@ -215,7 +218,7 @@
       const person=data;title=person.name;
       const isFriend=state.friends.includes(person.id),isPending=state.outgoing.includes(person.id);
       const action=person.id===sessionUser?'':isFriend?'<span class="sp-profile-action is-friend">Freund</span>':isPending?`<button class="sp-profile-action is-pending" data-action="withdraw" data-id="${esc(person.id)}">Anfrage gesendet</button>`:`<button class="sp-profile-action" data-action="add" data-id="${esc(person.id)}">${icon('users')} Freund hinzufügen</button>`;
-      content=`<div class="sp-profile-banner sp-banner-${esc(person.banner)}"></div><div class="sp-profile-card"><div class="sp-profile-topline"><div class="sp-profile-avatar-anchor"><span class="sp-avatar sp-profile-avatar sp-${esc(person.banner)}">${person.avatar?`<img class="profile-avatar-image" src="${esc(person.avatar)}" alt="">`:esc(person.name.slice(0,1).toUpperCase())}</span>${person.status?`<span class="profile-status sp-profile-status">${esc(shortStatus(person.status))}</span>`:''}</div>${action}</div><h2>${esc(person.name)}</h2><p class="sp-handle">@${esc(person.handle)}${person.focus?` · ${esc(person.focus)}`:''}</p><p class="sp-bio">${esc(person.bio)}</p></div>`;
+      content=`<div class="sp-profile-banner sp-banner-${bannerPreset(person)}">${profileBannerImage(person)}</div><div class="sp-profile-card"><div class="sp-profile-topline"><div class="sp-profile-avatar-anchor"><span class="sp-avatar sp-profile-avatar sp-${bannerPreset(person)}">${person.avatar?`<img class="profile-avatar-image" src="${esc(person.avatar)}" alt="">`:esc(person.name.slice(0,1).toUpperCase())}</span>${person.status?`<span class="profile-status sp-profile-status">${esc(shortStatus(person.status))}</span>`:''}</div>${action}</div><h2>${esc(person.name)}</h2><p class="sp-handle">@${esc(person.handle)}${person.focus?` · ${esc(person.focus)}`:''}</p><p class="sp-bio">${esc(person.bio)}</p></div>`;
       return `<div class="sp-modal-backdrop sp-profile-backdrop" data-modal-backdrop><section class="sp-profile-dialog" role="dialog" aria-modal="true" aria-label="Profil von ${esc(title)}"><button class="sp-profile-close" data-modal-close aria-label="Schließen">${icon('close')}</button><div class="sp-profile-scroll">${content}</div></section></div>`;
     }else if(type==='remove'){
       title='Freund entfernen?';content=`<p>${esc(data.name)} wird aus deiner Freundesliste entfernt.</p><div class="sp-modal-actions"><button class="sp-secondary" data-modal-close>Abbrechen</button><button class="sp-danger" data-action="remove-confirm" data-id="${esc(data.id)}">Entfernen</button></div>`;
@@ -305,14 +308,79 @@
     root.onkeydown=event=>{if(event.key==='Escape'&&modal)closeModal();};
   }
   function authSession(){try{return JSON.parse(localStorage.getItem('satzwerk-auth')||'null');}catch{return null;}}
-  async function api(path,method='GET',body){const session=authSession();if(!session?.access_token&&method!=='GET')throw Error('Bitte melde dich über dein Profil an.');const response=await fetch('https://vagcazatgskfdvwhbntk.supabase.co/rest/v1/'+path,{method,headers:{apikey:'sb_publishable_rckKi68fVvPM9MV2HzG6ww_BUE9YuEI',...(session?.access_token?{Authorization:'Bearer '+session.access_token}:{}),'Content-Type':'application/json',Prefer:(method==='POST'&&path==='social_posts_test'&&body?.kind==='message'?'return=representation,resolution=ignore-duplicates':'return=representation,resolution=merge-duplicates')},body:body===undefined?undefined:JSON.stringify(body)});if(!response.ok)throw Error(response.status===401?'Bitte melde dich erneut an.':'Social konnte nicht synchronisiert werden. Bitte erneut versuchen.');return response.status===204?[]:response.json();}
+  const SUPABASE_URL='https://vagcazatgskfdvwhbntk.supabase.co';
+  const SUPABASE_KEY='sb_publishable_rckKi68fVvPM9MV2HzG6ww_BUE9YuEI';
+  const PROFILE_MEDIA_BUCKET='social-profile-media';
+  const profileMediaCache=new Map();
+  async function api(path,method='GET',body){const session=authSession();if(!session?.access_token&&method!=='GET')throw Error('Bitte melde dich über dein Profil an.');const response=await fetch(SUPABASE_URL+'/rest/v1/'+path,{method,headers:{apikey:SUPABASE_KEY,...(session?.access_token?{Authorization:'Bearer '+session.access_token}:{}),'Content-Type':'application/json',Prefer:(method==='POST'&&path==='social_posts_test'&&body?.kind==='message'?'return=representation,resolution=ignore-duplicates':'return=representation,resolution=merge-duplicates')},body:body===undefined?undefined:JSON.stringify(body)});if(!response.ok)throw Error(response.status===401?'Bitte melde dich erneut an.':'Social konnte nicht synchronisiert werden. Bitte erneut versuchen.');return response.status===204?[]:response.json();}
+  async function publishProfileMedia(value,userId,field){
+    if(typeof value!=='string'||!value.startsWith('data:image/'))return value||null;
+    const cacheKey=`${userId}:${field}`;
+    const cached=profileMediaCache.get(cacheKey);
+    if(cached?.source===value)return cached.url;
+    const match=/^data:(image\/[a-z0-9.+-]+);base64,([\s\S]+)$/i.exec(value);
+    if(!match)throw Error('Das Profilbild konnte nicht synchronisiert werden.');
+    const mime=match[1].toLowerCase(),bytes=Uint8Array.from(atob(match[2]),char=>char.charCodeAt(0));
+    if(bytes.byteLength>3_000_000)throw Error('Profilbilder und Banner dürfen höchstens 3 MB groß sein.');
+    const digest=await crypto.subtle.digest('SHA-256',bytes);
+    const hash=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+    const extension=({'image/gif':'gif','image/webp':'webp','image/jpeg':'jpg','image/png':'png','image/avif':'avif'})[mime];
+    if(!extension)throw Error('Dieses Bildformat kann nicht geteilt werden.');
+    const path=`${userId}/${field}-${hash}.${extension}`;
+    const session=authSession();
+    const response=await fetch(`${SUPABASE_URL}/storage/v1/object/${PROFILE_MEDIA_BUCKET}/${path}`,{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${session?.access_token||''}`,'Content-Type':mime,'x-upsert':'false'},body:new Blob([bytes],{type:mime})});
+    if(!response.ok&&response.status!==409)throw Error('Das animierte Profilbild konnte nicht hochgeladen werden. Bitte versuche es erneut.');
+    const url=`${SUPABASE_URL}/storage/v1/object/public/${PROFILE_MEDIA_BUCKET}/${path}`;
+    profileMediaCache.set(cacheKey,{source:value,url});
+    return url;
+  }
+  async function removeProfileMedia(value,userId){
+    const prefix=`${SUPABASE_URL}/storage/v1/object/public/${PROFILE_MEDIA_BUCKET}/`;
+    if(typeof value!=='string'||!value.startsWith(prefix))return;
+    const path=decodeURIComponent(value.slice(prefix.length));
+    if(!path.startsWith(`${userId}/`))return;
+    const session=authSession();
+    await fetch(`${SUPABASE_URL}/storage/v1/object/${PROFILE_MEDIA_BUCKET}`,{method:'DELETE',headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${session?.access_token||''}`,'Content-Type':'application/json'},body:JSON.stringify({prefixes:[path]})});
+  }
+  async function syncOwnProfile(profile,userId){
+    const signature=JSON.stringify(profile);
+    if(lastProfileSyncUser===userId&&lastProfileSyncSignature===signature)return;
+    const current=(await api(`social_profiles_test?id=eq.${userId}&select=avatar,banner&limit=1`))[0]||{};
+    const synced={...profile,avatar:await publishProfileMedia(profile.avatar,userId,'avatar'),banner:await publishProfileMedia(profile.banner,userId,'banner')};
+    await api('social_profiles_test','POST',synced);
+    lastProfileSyncUser=userId;lastProfileSyncSignature=signature;
+    if(current.avatar!==synced.avatar)await removeProfileMedia(current.avatar,userId);
+    if(current.banner!==synced.banner&&current.banner!==current.avatar)await removeProfileMedia(current.banner,userId);
+  }
   function showServerError(error){serverError=error.message||'Social konnte nicht synchronisiert werden.';if(root&&!root.hidden){let status=root.querySelector('[data-social-error]');if(!status){status=document.createElement('p');status.dataset.socialError='true';status.setAttribute('role','alert');root.querySelector('.sp-content')?.prepend(status);}status.textContent=serverError;}}
   async function searchPeople(value,sequence){const query=value.trim().replace(/^@/,'').replace(/[^\p{L}\p{N}_ -]/gu,'').slice(0,64),container=root.querySelector('.sp-results'),hint=root.querySelector('.sp-search-hint'),empty=root.querySelector('.sp-no-results');if(!query){if(container)container.innerHTML='';if(hint)hint.hidden=false;if(empty)empty.hidden=true;return;}if(hint)hint.hidden=true;const filter=`&or=(handle.ilike.${encodeURIComponent(query)}*,name.ilike.${encodeURIComponent(query)}*)`;const results=await api(`social_profiles_test?select=*&id=neq.${sessionUser}${filter}&order=handle.asc&limit=30`);if(sequence!==searchSequence||view!=='find')return;for(const person of results){const index=people.findIndex(p=>p.id===person.id);if(index<0)people.push({...person,focus:''});else people[index]={...person,focus:''};}const candidates=results.filter(person=>person.id!==sessionUser&&![...state.friends,...state.incoming,...state.outgoing].includes(person.id));if(!container)return;container.innerHTML=candidates.map(person=>profileRow(person,'find')).join('');container.querySelectorAll('[data-profile]').forEach(button=>button.addEventListener('click',()=>openModal('profile',getPerson(button.dataset.profile))));container.querySelectorAll('[data-action]').forEach(button=>button.addEventListener('click',()=>friendAction(button.dataset.action,button.dataset.id).catch(showServerError)));if(empty)empty.hidden=!!candidates.length;}
   async function friendAction(action,id){if(action==='remove-open'){openModal('remove',getPerson(id));return;}if(action==='add')await api('social_friends_test','POST',{sender:sessionUser,recipient:id});else if(action==='accept')await api(`social_friends_test?sender=eq.${id}&recipient=eq.${sessionUser}`,'PATCH',{status:'accepted'});else if(['decline','withdraw','remove-confirm'].includes(action))await api(`social_friends_test?or=(and(sender.eq.${sessionUser},recipient.eq.${id}),and(sender.eq.${id},recipient.eq.${sessionUser}))`,'DELETE');if(action==='remove-confirm')modal=null;await refreshSocial();if(modal)render();}
   async function syncReactions(reactions){for(const [postId,entry] of Object.entries(reactions)){if(!remotePosts.some(p=>p.id===postId))continue;if(entry.you){const existing=await api(`social_reactions_test?post_id=eq.${postId}&user_id=eq.${sessionUser}`);if(existing[0])await api(`social_reactions_test?post_id=eq.${postId}&user_id=eq.${sessionUser}`,'PATCH',{emoji:entry.you});else await api('social_reactions_test','POST',{post_id:postId,user_id:sessionUser,emoji:entry.you});}else await api(`social_reactions_test?post_id=eq.${postId}&user_id=eq.${sessionUser}`,'DELETE');}await refreshSocial();}
   function publishWorkout(){publishQueue=publishQueue.catch(()=>{}).then(publishWorkoutNow);return publishQueue;}
   async function publishWorkoutNow(){if(!sessionUser)return;const existing=await api(`social_posts_test?author=eq.${sessionUser}&kind=eq.workout`);if(!state.shareWorkouts){if(existing[0])await api(`social_posts_test?id=eq.${existing[0].id}`,'DELETE');return;}const workout=getHistory()[0];if(!workout)return;const body={completedAt:workout.at,name:workout.name,detailLevel:state.shareSets?'sets':state.shareExercises?'exercises':'basic',summary:getWorkoutStats(workout),durationSeconds:state.shareDuration?(workout.durationSeconds??workout.duration):undefined,exercises:(workout.exercises||[]).map(ex=>({name:state.shareExercises?ex.name:'Übung',sets:state.shareSets?getRows(ex):getSetCount(ex)}))};if(existing[0]){if(JSON.stringify(existing[0].body)!==JSON.stringify(body))await api(`social_posts_test?id=eq.${existing[0].id}`,'PATCH',{body});}else await api('social_posts_test','POST',{author:sessionUser,kind:'workout',body});}
-  async function refreshSocial(force=false){const sequence=++refreshSequence;const session=authSession();sessionUser=session?.user?.id||null;if(!sessionUser){const [profiles,posts]=await Promise.all([api('social_profiles_test?select=id,name,handle,avatar,banner&limit=200'),api('social_posts_test?select=*&kind=eq.message&order=created_at.desc&limit=200')]);if(sequence!==refreshSequence)return;people=profiles;remotePosts=posts;state={...state,friends:[],incoming:[],outgoing:[],messages:posts.map(p=>({...getPerson(p.author),id:p.id,authorId:p.author,text:p.body.text,attachments:p.body.attachments||[]})),reactions:{}};if(root&&!root.hidden&&!modal)render();return;}const profile=ownProfile();const usernames=await api(`setwright_usernames?user_id=eq.${sessionUser}&select=username`);if(usernames[0]?.username)profile.handle=usernames[0].username;let card={};try{card=JSON.parse(localStorage.getItem('satzwerk-v2')||'{}').profile||{};}catch{}await api('social_profiles_test','POST',{id:sessionUser,...profile,bio:card.bio||'',status:card.status||'',banner:card.banner||'fjord'});const [profiles,friends,posts,reactions]=await Promise.all([api('social_profiles_test?select=*&limit=200'),api('social_friends_test?select=*'),api('social_posts_test?select=*&order=created_at.desc&limit=200'),api('social_reactions_test?select=*')]);if(sequence!==refreshSequence)return;people=profiles.map(p=>({...p,focus:''}));remotePosts=posts.sort((a,b)=>Date.parse(b.kind==='workout'?(b.body.completedAt||b.created_at):b.created_at)-Date.parse(a.kind==='workout'?(a.body.completedAt||a.created_at):a.created_at));const grouped={};reactions.forEach(r=>{(grouped[r.post_id]??={})[r.user_id===sessionUser?'you':r.user_id]=r.emoji;});state={...state,friends:friends.filter(f=>f.status==='accepted').map(f=>f.sender===sessionUser?f.recipient:f.sender),incoming:friends.filter(f=>f.status==='pending'&&f.recipient===sessionUser).map(f=>f.sender),outgoing:friends.filter(f=>f.status==='pending'&&f.sender===sessionUser).map(f=>f.recipient),messages:posts.filter(p=>p.kind==='message').map(p=>({...getPerson(p.author),id:p.id,authorId:p.author,text:p.body.text,attachments:p.body.attachments||[]})),reactions:grouped};serverError='';if(root&&!root.hidden&&!modal&&(force||!root.querySelector('input:focus,textarea:focus')))render();}
+  async function refreshSocial(force=false){
+    const sequence=++refreshSequence,session=authSession();
+    sessionUser=session?.user?.id||null;
+    if(!sessionUser){
+      const [profiles,posts]=await Promise.all([api('social_profiles_test?select=id,name,handle,avatar,banner&limit=200'),api('social_posts_test?select=*&kind=eq.message&order=created_at.desc&limit=200')]);
+      if(sequence!==refreshSequence)return;
+      people=profiles;remotePosts=posts;state={...state,friends:[],incoming:[],outgoing:[],messages:posts.map(p=>({...getPerson(p.author),id:p.id,authorId:p.author,text:p.body.text,attachments:p.body.attachments||[]})),reactions:{}};
+      if(root&&!root.hidden&&!modal)render();
+      return;
+    }
+    const profile=ownProfile(),usernames=await api(`setwright_usernames?user_id=eq.${sessionUser}&select=username`);
+    if(usernames[0]?.username)profile.handle=usernames[0].username;
+    let card={};try{card=JSON.parse(localStorage.getItem('satzwerk-v2')||'{}').profile||{};}catch{}
+    await syncOwnProfile({id:sessionUser,...profile,bio:card.bio||'',status:card.status||'',banner:card.banner||'fjord'},sessionUser);
+    const [profiles,friends,posts,reactions]=await Promise.all([api('social_profiles_test?select=*&limit=200'),api('social_friends_test?select=*'),api('social_posts_test?select=*&order=created_at.desc&limit=200'),api('social_reactions_test?select=*')]);
+    if(sequence!==refreshSequence)return;
+    people=profiles.map(p=>({...p,focus:''}));
+    remotePosts=posts.sort((a,b)=>Date.parse(b.kind==='workout'?(b.body.completedAt||b.created_at):b.created_at)-Date.parse(a.kind==='workout'?(a.body.completedAt||a.created_at):a.created_at));
+    const grouped={};reactions.forEach(r=>{(grouped[r.post_id]??={})[r.user_id===sessionUser?'you':r.user_id]=r.emoji;});
+    state={...state,friends:friends.filter(f=>f.status==='accepted').map(f=>f.sender===sessionUser?f.recipient:f.sender),incoming:friends.filter(f=>f.status==='pending'&&f.recipient===sessionUser).map(f=>f.sender),outgoing:friends.filter(f=>f.status==='pending'&&f.sender===sessionUser).map(f=>f.recipient),messages:posts.filter(p=>p.kind==='message').map(p=>({...getPerson(p.author),id:p.id,authorId:p.author,text:p.body.text,attachments:p.body.attachments||[]})),reactions:grouped};
+    serverError='';
+    if(root&&!root.hidden&&!modal&&(force||!root.querySelector('input:focus,textarea:focus')))render();
+  }
   refreshSocial().then(publishWorkout).catch(showServerError);setInterval(()=>{if(!document.hidden&&!root?.hidden)refreshSocial().then(publishWorkout).then(()=>refreshSocial()).catch(showServerError);},5000);
   document.addEventListener('click',event=>{if(event.target.closest('nav.tabbar.glass-dock [data-dock-tab]:not([data-social-tab])'))hide();},true);
   document.addEventListener('pointerdown',event=>{if(!event.target.closest('.sp-reaction-area'))root?.querySelectorAll('.sp-reaction-picker:not([hidden])').forEach(picker=>picker.hidden=true);},true);

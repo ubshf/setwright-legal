@@ -29,7 +29,7 @@ const usernameErrorText=(value,english)=>english?({
   'Der Benutzername konnte nicht gespeichert werden. Bitte wähle ihn erneut.':'The username could not be saved. Please choose it again.',
 }[value]??value):value;
 
-const acceptedImages = 'image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,.heic,.heif';
+const acceptedImages = 'image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif,.gif,.heic,.heif';
 
 function loadImage(url) {
   return new Promise((resolve,reject)=>{
@@ -37,6 +37,15 @@ function loadImage(url) {
     image.onload=()=>resolve(image);
     image.onerror=()=>reject(Error('Das Bild konnte nicht geöffnet werden.'));
     image.src=url;
+  });
+}
+
+function readDataUrl(file) {
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result));
+    reader.onerror=()=>reject(Error('Das Bild konnte nicht gelesen werden.'));
+    reader.readAsDataURL(file);
   });
 }
 
@@ -67,10 +76,15 @@ async function resizeImage(file, width) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-function ProfileEditor({ profile, onClose, onSave }) {
+function ProfileEditor({ profile, account, onClose, onSave }) {
   const [draft, setDraft] = useState(profile);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [pendingImages, setPendingImages] = useState({});
+  const [previewUrls, setPreviewUrls] = useState({});
+  const previewUrlsRef=useRef(previewUrls);
+  useEffect(()=>{previewUrlsRef.current=previewUrls;},[previewUrls]);
+  useEffect(()=>()=>Object.values(previewUrlsRef.current).forEach(url=>URL.revokeObjectURL(url)),[]);
   const field = (name, value) => setDraft(current => ({ ...current, [name]: value }));
   async function image(name, file) {
     if (!useNativePicker && !file) return;
@@ -85,7 +99,22 @@ function ProfileEditor({ profile, onClose, onSave }) {
       } else {
         imageFile=new Blob([await file.arrayBuffer()],{type:file.type});
       }
-      field(name,await resizeImage(imageFile,name==='avatar'?320:1000));
+      const isGif=imageFile.type==='image/gif'||file?.name?.toLowerCase().endsWith('.gif');
+      if(isGif){
+        if(imageFile.size>3_000_000)throw Error('Wähle ein GIF mit höchstens 3 MB.');
+        if(!account?.user?.id&&imageFile.size>1_000_000)throw Error('Für ein lokales Profil muss das GIF höchstens 1 MB groß sein. Melde dich an, um größere GIFs zu teilen.');
+        const preview=URL.createObjectURL(imageFile);
+        setPreviewUrls(current=>{if(current[name])URL.revokeObjectURL(current[name]);return {...current,[name]:preview};});
+        setPendingImages(current=>({...current,[name]:imageFile}));
+        if(account?.user?.id){field(name,preview);}
+        else {
+          field(name,await readDataUrl(imageFile));
+        }
+      }else{
+        setPendingImages(current=>{const next={...current};delete next[name];return next;});
+        setPreviewUrls(current=>{if(current[name])URL.revokeObjectURL(current[name]);const next={...current};delete next[name];return next;});
+        field(name,await resizeImage(imageFile,name==='avatar'?320:1000));
+      }
     } catch (error) {
       setError(error.name==='NotReadableError'?'Das Bild konnte nicht gelesen werden. Wähle eine lokal verfügbare Datei.':error.message);
     } finally { setLoading(false); }
@@ -94,9 +123,21 @@ function ProfileEditor({ profile, onClose, onSave }) {
     ? <button className="outline" type="button" disabled={loading} onClick={()=>image(name)}>{label} auswählen</button>
     : <label>{label}<input disabled={loading} type="file" accept={acceptedImages} onChange={event=>image(name,event.currentTarget.files?.[0])}/></label>;
   return <BottomSheet title="Profil bearbeiten" onClose={onClose} tall>
-    <form className="simple-form" onSubmit={event => {
+    <form className="simple-form" onSubmit={async event => {
       event.preventDefault();
-      onSave(draft);
+      setLoading(true);setError('');
+      try{
+        const value={...draft};
+        for(const [name,file] of Object.entries(pendingImages)){
+          if(!account?.user?.id)continue;
+          const extension=file.type==='image/gif'?'gif':'webp';
+          const path=`${account.user.id}/${name}-${crypto.randomUUID()}.${extension}`;
+          const {error:uploadError}=await accountClient.storage.from('social-profile-media').upload(path,file,{contentType:file.type||'image/gif',cacheControl:'31536000',upsert:false});
+          if(uploadError)throw uploadError;
+          value[name]=accountClient.storage.from('social-profile-media').getPublicUrl(path).data.publicUrl;
+        }
+        onSave(value);
+      }catch(error){setError(error.message||'Das Bild konnte nicht gespeichert werden.');setLoading(false);}
     }}>
       <label>Anzeigename<input value={draft.name ?? ''} maxLength={32} onChange={event=>field('name',event.target.value)}/></label>
       <label>Biografie<textarea value={draft.bio ?? ''} maxLength={140} rows={3} onChange={event=>field('bio',event.target.value)}/></label>
@@ -254,7 +295,7 @@ export function ProfilePopup({ profile, account, onClose, onSettings, onSave }) 
       <button className="circle legal-reader-close" type="button" aria-label={english?'Close':'Schließen'} onClick={()=>setLegalDocument('')}><X size={20}/></button>
       {legalDocument&&<iframe title={english?'Legal information':'Rechtliche Hinweise'} src={legalDocument}/>}
     </dialog>
-    {editing&&showProfile&&<ProfileEditor profile={profile} onClose={()=>setEditing(false)} onSave={value=>{onSave(value);setEditing(false);}}/>}
+    {editing&&showProfile&&<ProfileEditor profile={profile} account={account} onClose={()=>setEditing(false)} onSave={value=>{onSave(value);setEditing(false);}}/>}
   </>;
 }
 
