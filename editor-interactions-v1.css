@@ -1,7 +1,7 @@
 /* Library and workout editing only. */
 body>.setwright-update-success{bottom:calc(80px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));padding-block:10px}
-.training-active:has(>.add-exercise)>.add-exercise,.training-active>.inline-library>.primary.full{position:absolute;left:16px;right:16px;bottom:calc(12px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));width:auto;height:44px;min-height:44px;margin:0;z-index:23;border-radius:16px;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
-.training-active:has(>.add-exercise)>.workout-rows{padding-bottom:calc(80px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));scroll-padding-bottom:calc(80px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))}
+.training-active>.inline-library>.primary.full{position:absolute;left:16px;right:16px;bottom:calc(12px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));width:auto;height:44px;min-height:44px;margin:0;z-index:23;border-radius:16px;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.training-active>.workout-rows>.add-exercise{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;margin:20px 0 16px;flex:none}
 .training-active>.inline-library,.training-active>.inline-library:has(.simple-form .form-grid){display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;padding:0;position:static}
 .training-active>.inline-library>header,.training-active>.inline-library:has(.simple-form .form-grid)>header{position:relative;top:auto;flex:none;min-height:44px;margin:0;padding:0 0 20px;align-items:center;background:transparent}
 .training-active>.inline-library>header .circle{flex:none;width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center}
@@ -16,7 +16,7 @@ body>.setwright-update-success{bottom:calc(80px + var(--safe-area-inset-bottom,e
 .editor-letter-bubble{position:fixed;z-index:100;pointer-events:none;display:grid;place-items:center;width:50px;height:50px;border-radius:16px;background:var(--glass-strong);color:var(--ink);border:1px solid var(--line);font-size:28px;font-weight:650;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
 .workout-row[data-edit-id]{position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;isolation:isolate}
 .workout-row[data-edit-id]>.edit-progress,.workout-row[data-edit-id]>.workout-progress,.workout-row[data-edit-id]>.row-open,.workout-row[data-edit-id]>.reorder{transform:translateX(var(--editor-swipe,0px));transition:transform 160ms ease-out}
-.workout-row[data-edit-id].editor-swipe-open{--editor-swipe:-108px;--editor-reveal:1}
+.workout-row[data-edit-id].editor-swipe-open{--editor-swipe:-164px;--editor-reveal:1}
 .workout-row[data-edit-id]>.editor-row-actions{position:absolute;right:0;top:50%;transform:translate(calc((1 - var(--editor-reveal,0))*24px),-50%);display:flex;align-items:center;gap:8px;opacity:var(--editor-reveal,0);transition:opacity 160ms ease-out,transform 160ms ease-out;pointer-events:none;z-index:3}
 .workout-row[data-edit-id]>.editor-row-actions button{display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;border:1px solid #e0eef041;border-radius:16px;background:linear-gradient(145deg,#e1f3f42c,#15232d80);color:var(--ink);box-shadow:inset 0 1px 0 #ffffff42,0 5px 13px #0000001f;-webkit-backdrop-filter:blur(17px) saturate(130%);backdrop-filter:blur(17px) saturate(130%)}
 .workout-row[data-edit-id]>.editor-row-actions .editor-delete-action{color:#ff8297}
@@ -44,7 +44,7 @@ body>.setwright-update-success{bottom:calc(80px + var(--safe-area-inset-bottom,e
 
 /* Follow the finger directly; animate only the release/close. */
 .workout-row[data-edit-id].editor-is-swiping>.edit-progress,.workout-row[data-edit-id].editor-is-swiping>.workout-progress,.workout-row[data-edit-id].editor-is-swiping>.row-open,.workout-row[data-edit-id].editor-is-swiping>.reorder,.workout-row[data-edit-id].editor-is-swiping>.editor-row-actions{transition:none}
-.training-active:has(>.add-exercise)>.add-exercise,.training-active>.inline-library>.primary.full:disabled{opacity:1;background:linear-gradient(145deg,#455e6dd9,#182b3bea);border:1px solid #e0eef052;box-shadow:inset 0 1px 0 #ffffff42,0 5px 13px #0000001f;-webkit-backdrop-filter:blur(34px) saturate(140%);backdrop-filter:blur(34px) saturate(140%)}
+.training-active>.inline-library>.primary.full:disabled{opacity:1;background:linear-gradient(145deg,#455e6dd9,#182b3bea);border:1px solid #e0eef052;box-shadow:inset 0 1px 0 #ffffff42,0 5px 13px #0000001f;-webkit-backdrop-filter:blur(34px) saturate(140%);backdrop-filter:blur(34px) saturate(140%)}
 .training-active>.inline-library>.primary.full:disabled{color:var(--muted);cursor:default}
 :root[data-theme=light] .training-active:has(>.add-exercise)>.add-exercise,:root[data-theme=light] .training-active>.inline-library>.primary.full:disabled{background:linear-gradient(145deg,#edf5f5e6,#bfd1d9e8);color:#34505e;border-color:#ffffffa0}
 

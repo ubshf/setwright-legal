@@ -89,11 +89,11 @@
     if (!g.swiping && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.4) g.swiping = true;
     if (g.swiping) {
       event.preventDefault(); suppressClickUntil = Date.now() + 700;
-      const opened = g.row.classList.contains('editor-swipe-open') ? -108 : 0;
-      const offset = Math.max(-116, Math.min(0, opened + dx));
+      const opened = g.row.classList.contains('editor-swipe-open') ? -164 : 0;
+      const offset = Math.max(-172, Math.min(0, opened + dx));
       g.row.classList.add('editor-is-swiping');
       g.row.style.setProperty('--editor-swipe', offset + 'px');
-      g.row.style.setProperty('--editor-reveal', String(Math.min(1, -offset / 108)));
+      g.row.style.setProperty('--editor-reveal', String(Math.min(1, -offset / 164)));
     } else if (Math.abs(dy) > 12) { clearTimeout(g.timer); gesture = null; }
   }
   function finishRow(cancelled = false) {
@@ -161,6 +161,8 @@
   document.addEventListener('touchend', () => { resetRail(); finishRow(); });
   document.addEventListener('touchcancel', () => { resetRail(); finishRow(true); });
   document.addEventListener('click', event => {
+    const edit = event.target.closest('.editor-edit-action');
+    if (edit) { event.preventDefault(); event.stopPropagation(); const row=edit.closest(rowSelector); closeSwipes(); emit({ type: 'edit', id: row?.dataset.editId }); return; }
     const replace = event.target.closest('.editor-replace-action');
     if (replace) { event.preventDefault(); event.stopPropagation(); const row=replace.closest(rowSelector); closeSwipes(); emit({ type: 'replace', id: row?.dataset.editId }); return; }
     const remove = event.target.closest('.editor-delete-action');
