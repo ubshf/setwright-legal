@@ -34,7 +34,7 @@ const initialLetter=name=>{const first=name.normalize('NFD').charAt(0).toUpperCa
 const clean=name=>name.trim().toLocaleLowerCase('de');
 function InlineSheet({title,onClose,children}) { return <section className="inline-library"><header><button className="circle" aria-label="Zurück" onClick={onClose}><ArrowLeft size={22}/></button><h2>{title}</h2></header>{children}</section>; }
 
-export function ExerciseLibrary({custom=[],onCreate,onAdd,onClose,existing=[],inline=false,choices=null,onSelect=null,currentChoice=null}) {
+export function ExerciseLibrary({custom=[],onCreate,onAdd,onClose,existing=[],inline=false,choices=null,onSelect=null,currentChoice=null,singleSelect=false}) {
   const [query,setQuery]=useState('');
   const [filter,setFilter]=useState('');
   const [picked,setPicked]=useState([]);
@@ -43,7 +43,7 @@ export function ExerciseLibrary({custom=[],onCreate,onAdd,onClose,existing=[],in
   const items=[...new Map((choices?choices.map(name=>({name,group:'Übungen'})):[...examples,...custom]).map(item=>[clean(item.name),item])).values()].map(item=>({...item,displayName:item.group==='Eigene'?item.name:window.SetwrightI18n.exerciseName(item.name)})).filter(item=>(!filter||item.group===filter)&&(clean(item.name).includes(clean(query))||clean(item.displayName).includes(clean(query)))).sort((a,b)=>a.displayName.localeCompare(b.displayName,window.SetwrightI18n.currentLocale()));
   const Frame=inline?InlineSheet:BottomSheet;
   if(creating)return <Frame title="Eigene Übung" onClose={()=>setCreating(false)}>
-    <form className="simple-form" onSubmit={event=>{event.preventDefault();const name=query.trim();if(!name)return;const item={name,group:'Eigene'};onCreate(item);setPicked(current=>[...current.filter(x=>clean(x.name)!==clean(name)),item]);setFilter('');setQuery('');setCreating(false);}}>
+    <form className="simple-form" onSubmit={event=>{event.preventDefault();const name=query.trim();if(!name)return;const item={name,group:'Eigene'};onCreate(item);if(singleSelect)onAdd([{...newExercise(),...item}]);else setPicked(current=>[...current.filter(x=>clean(x.name)!==clean(name)),item]);setFilter('');setQuery('');setCreating(false);}}>
       <label>Name<input required value={query} onChange={event=>setQuery(event.target.value)} placeholder="Übungsname"/></label>
       <button className="primary full" disabled={!query.trim()}>Übung erstellen</button>
     </form>
@@ -53,9 +53,9 @@ export function ExerciseLibrary({custom=[],onCreate,onAdd,onClose,existing=[],in
     <select className="library-group-filter" aria-label="Muskelgruppe filtern" value={filter} onChange={e=>setFilter(e.target.value)}><option value="">Alle Muskelgruppen</option>{(onSelect&&choices?['Übungen']:[...Object.keys(catalog),'Eigene']).map(group=><option key={group} value={group}>{group}</option>)}</select>
     <div className={"library-index-layout"+(onSelect?" stats-exercise-index-layout":"")}><div className="library-list" ref={listRef}>{items.map((item,index)=>{
       const selected=onSelect?clean(currentChoice||'')===clean(item.name):picked.some(x=>x.name===item.name), added=existing.some(x=>clean(x.name)===clean(item.name));
-      return <button key={item.name} translate={item.group==='Eigene'?'no':undefined} data-letter={initialLetter(item.displayName)!==initialLetter(items[index-1]?.displayName??'')||index===0?initialLetter(item.displayName):undefined} aria-pressed={selected||added} disabled={added} onClick={()=>onSelect?onSelect(item.name):setPicked(selected?picked.filter(x=>x.name!==item.name):[...picked,item])}><span className="library-check">{(selected||added)&&<Check size={18}/>}</span>{item.displayName}</button>;
+      return <button key={item.name} translate={item.group==='Eigene'?'no':undefined} data-letter={initialLetter(item.displayName)!==initialLetter(items[index-1]?.displayName??'')||index===0?initialLetter(item.displayName):undefined} aria-pressed={selected||added} disabled={added} onClick={()=>onSelect?onSelect(item.name):singleSelect?onAdd([{...newExercise(),...item}]):setPicked(selected?picked.filter(x=>x.name!==item.name):[...picked,item])}><span className="library-check">{(selected||added)&&<Check size={18}/>}</span>{item.displayName}</button>;
     })}{!items.length&&<p>Keine passende Übung.</p>}</div><div className="library-index" aria-label="Alphabetischer Schnellzugriff">{[...new Set(items.map(item=>initialLetter(item.displayName)))].map(letter=><button key={letter} aria-label={'Zu '+letter+' springen'} onClick={()=>{const row=listRef.current.querySelector('[data-letter="'+letter+'"]');if(row)listRef.current.scrollTop=row.offsetTop;}}>{letter}</button>)}</div></div>
-    {!onSelect&&<button className="primary full" disabled={!picked.length} onClick={()=>onAdd(picked.filter(item=>!existing.some(x=>clean(x.name)===clean(item.name))).map(item=>({...newExercise(),...item})))}>Hinzufügen{picked.length>0&&' · '+picked.length}</button>}
+    {!onSelect&&!singleSelect&&<button className="primary full" disabled={!picked.length} onClick={()=>onAdd(picked.filter(item=>!existing.some(x=>clean(x.name)===clean(item.name))).map(item=>({...newExercise(),...item})))}>Hinzufügen{picked.length>0&&' · '+picked.length}</button>}
   </Frame>;
 }
 

@@ -4,7 +4,7 @@ import { AccountSettings, ProfilePopup, UsernameSetup } from './profile';
 import { Capacitor } from '@capacitor/core';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowDown, ArrowLeft, ArrowUp, BarChart3, CalendarDays, Check, ChevronDown, ChevronRight, Layers, Link2, LayoutGrid, Minus, Pause, Pencil, Play, Plus, Settings, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, BarChart3, CalendarDays, Check, ChevronDown, ChevronRight, Layers, Link2, LayoutGrid, Minus, Pause, Pencil, Play, Plus, RefreshCw, Settings, Trash2, X } from 'lucide-react';
 import { celebrate } from './celebrate';
 import '@fontsource-variable/inter/wght.css';
 import './style.css';
@@ -23,6 +23,7 @@ import { CheckButton, SetScreen, setCount, isDone } from './session';
 import {exerciseDisplayName} from './training-metrics';
 import { TransferSheet } from './transfer';
 import {ExerciseLibrary,ExerciseEdit} from './library';
+import {newExercise} from './plans';
 import { applyLanguage } from './i18n';
 
 
@@ -91,11 +92,15 @@ function App() {
   const [workoutTemplateOpen,setWorkoutTemplateOpen] = useState(false);
   const [workoutTemplateName,setWorkoutTemplateName] = useState('');
   useEffect(() => {
-    const onEditorAction = event => setDraft(current => window.SetwrightEditor?.reduceDraft(current, event.detail) ?? current);
+    const onEditorAction = event => {
+      if(event.detail?.type==='replace'){setReplaceExerciseId(event.detail.id);setLibrary(true);return;}
+      setDraft(current => window.SetwrightEditor?.reduceDraft(current, event.detail) ?? current);
+    };
     window.addEventListener('setwright-editor-action', onEditorAction);
     return () => window.removeEventListener('setwright-editor-action', onEditorAction);
   }, []);
   const [library,setLibrary] = useState(false);
+  const [replaceExerciseId,setReplaceExerciseId] = useState(null);
   const [editExercise,setEditExercise] = useState(null);
   const [finished, setFinished] = useState(false);
   const [reveal,setReveal] = useState(null);
@@ -187,7 +192,12 @@ function App() {
   const updateRows = (id, rows) => {
     setFinished(false);
     const lastValues=rows.map(row=>{const {done,warmup,dropSet,_key,...values}=row??{};return values;});
-    setData(current => ({ ...current, plans:current.plans.map(plan=>plan.id!==active?plan:{...plan,exercises:plan.exercises.map(ex=>ex.id!==id?ex:{...ex,lastValues})}), sessions: { ...current.sessions, [active]: { ...current.sessions[active], [id]: rows } } }));
+    setData(current => {
+      const exercise=current.plans.find(plan=>plan.id===active)?.exercises.find(item=>item.id===id);
+      const defaults={...(current.exerciseDefaults??{})};
+      if(exercise){const key=String(exercise.name||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase();defaults[key]={...(defaults[key]??{}),sets:exercise.sets,reps:exercise.reps,rest:exercise.rest,restSeconds:exercise.restSeconds,lastValues};}
+      return {...current,exerciseDefaults:defaults,plans:current.plans.map(plan=>plan.id!==active?plan:{...plan,exercises:plan.exercises.map(ex=>ex.id!==id?ex:{...ex,lastValues})}),sessions:{...current.sessions,[active]:{...current.sessions[active],[id]:rows}}};
+    });
   };
   const clearSession=()=>{
     setData(current=>{const clocks={...current.clocks},sessions={...current.sessions};delete clocks[active];delete sessions[active];return {...current,clocks,sessions};});
@@ -220,48 +230,61 @@ function App() {
   const runningPlanId=Object.entries(data.clocks??{}).find(([id,entry])=>id!==active&&entry?.startedAt)?.[0];
   const activeWorkout=!!clock?.startedAt;
   const exerciseTemplates=data.exerciseOrderTemplates??[];
+  const exerciseKey=name=>String(name||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase();
+  const exerciseDefaults=data.exerciseDefaults??{};
+  const withExerciseDefaults=item=>{
+    const defaults=exerciseDefaults[exerciseKey(item.name)]??{};
+    const fresh=newExercise();
+    return {...fresh,...item,...defaults,id:item.id||fresh.id,sets:defaults.sets??item.sets??fresh.sets,reps:defaults.reps??item.reps,rest:defaults.rest??item.rest,restSeconds:defaults.restSeconds??item.restSeconds,lastValues:defaults.lastValues??item.lastValues};
+  };
   const saveExerciseOrderTemplate=()=>{
     const name=workoutTemplateName.trim();
     if(!name||!plan?.exercises?.length)return;
-    const template={id:crypto.randomUUID(),name,exercises:plan.exercises.map(item=>({id:item.id,name:item.name}))};
+    const template={id:crypto.randomUUID(),name,exercises:plan.exercises.map(({sets,lastValues,weight,kg,load,startingWeight,...item})=>item)};
     setData(current=>({...current,exerciseOrderTemplates:[...(current.exerciseOrderTemplates??[]),template]}));
     setWorkoutTemplateName('');
   };
   const applyExerciseOrderTemplate=template=>{
     const remaining=[...plan.exercises];
-    const ordered=[];
+    const ordered=[],idMap=new Map();
     for(const entry of template.exercises??[]){
       let index=remaining.findIndex(item=>item.id===entry.id);
-      if(index<0)index=remaining.findIndex(item=>item.name?.trim().toLocaleLowerCase()===entry.name?.trim().toLocaleLowerCase());
-      if(index>=0)ordered.push(...remaining.splice(index,1));
+      if(index<0)index=remaining.findIndex(item=>exerciseKey(item.name)===exerciseKey(entry.name));
+      const current=index>=0?remaining.splice(index,1)[0]:null;
+      const defaults=exerciseDefaults[exerciseKey(entry.name)]??{};
+      const fresh=newExercise();
+      const item={...fresh,...defaults,...current,...entry,id:current?.id||entry.id||fresh.id,sets:current?.sets??defaults.sets??fresh.sets,lastValues:current?.lastValues??defaults.lastValues};
+      idMap.set(entry.id,item.id);
+      ordered.push(item);
     }
-    ordered.push(...remaining);
-    setData(current=>({...current,plans:current.plans.map(item=>item.id===plan.id?{...item,exercises:ordered}:item)}));
+    const resolved=ordered.map(item=>item.supersetNext?{...item,supersetNext:idMap.get(item.supersetNext)??null}:item);
+    setData(current=>({...current,plans:current.plans.map(item=>item.id===plan.id?{...item,exercises:resolved}:item)}));
     setWorkoutTemplateOpen(false);
   };
   const finishSheet=()=>setConfirmFinish('choose');
   const save = updated => {
-    setData(current => ({
-      ...current,
-      plans: current.plans.some(item => item.id === updated.id) ? current.plans.map(item => item.id === updated.id ? updated : item) : [...current.plans, updated],
-    }));
+    setData(current => {
+      const nextDefaults={...(current.exerciseDefaults??{})};
+      for(const item of updated.exercises??[]){const key=exerciseKey(item.name);if(key)nextDefaults[key]={...(nextDefaults[key]??{}),sets:item.sets,reps:item.reps,rest:item.rest,restSeconds:item.restSeconds,lastValues:item.lastValues};}
+      return {...current,exerciseDefaults:nextDefaults,plans:current.plans.some(item=>item.id===updated.id)?current.plans.map(item=>item.id===updated.id?updated:item):[...current.plans,updated]};
+    });
     setDraft(null);
     open(updated.id);
   };
   return <div className="app">{page==='Training'&&<><div className="app-main workout-underlay"><Dashboard data={data} onWidgets={()=>{}} onPlan={()=>{}} onEditPlan={()=>{}} onPlans={()=>{}} onNew={()=>{}} onTransfer={()=>{}} onCalendar={()=>{}} onStats={()=>{}} profileAvatar={account.user||!accountClient?data.profile:undefined} onProfile={()=>setProfileOpen(true)} activePlanId={activeWorkout?active:null}/></div><button className="training-backdrop" aria-label="Training schließen" onClick={closeWorkout}/></>}
     <main className={'app-main'+(page==='Training'?' training-active'+(activeWorkout&&!draft?' has-rest':''):'')+(page==='Dashboard'&&active&&(clock?.restUntil||clock?.restPaused)?' dashboard-rest-active':'')} style={page==='Training'?{top:sheetClosing?'100dvh':`min(100dvh, calc(${sheetAnchor || 120}px + ${sheetDrag}px))`}:undefined}>
       {page==='Training'&&<div className="training-grip" aria-label="Trainingsfenster ziehen" onPointerDown={event=>{sheetGesture.current=event.clientY;event.currentTarget.setPointerCapture(event.pointerId);}} onPointerMove={event=>{if(sheetGesture.current!==null)setSheetDrag(Math.max(0,event.clientY-sheetGesture.current));}} onPointerUp={event=>{const delta=event.clientY-(sheetGesture.current??event.clientY);sheetGesture.current=null;setSheetDrag(0);if(delta>65)closeWorkout();}} onPointerCancel={()=>{sheetGesture.current=null;setSheetDrag(0);}}><i/></div>}
-      {page === 'Dashboard' && <><Dashboard data={data} onWidgets={widgets=>setData(current=>({...current,widgets}))} onPlan={open} onEditPlan={item=>{open(item.id);setPlanSettings({name:item.name,day:item.day||''});}} onTransfer={()=>setTransfer(true)} onNew={()=>setWizard(true)} onPlans={plans=>setData(current=>({...current,plans}))} profileAvatar={account.user||!accountClient?data.profile:undefined} onProfile={()=>setProfileOpen(true)} onOrder={dashboardOrder=>setData(current=>({...current,dashboardOrder}))} onCalendar={()=>go('Kalender')} onStats={()=>go('Statistik')} reveal={reveal} saved={finished} activePlanId={data.clocks?.[active]?.startedAt?active:null}/>{active&&(data.clocks[active]?.restUntil||data.clocks[active]?.restPaused)&&<RestBar dashboard remaining={Math.max(0,data.clocks[active].restPaused||Math.ceil((data.clocks[active].restUntil-now)/1000))} duration={data.clocks[active].restDuration} until={data.clocks[active].restUntil} paused={!!data.clocks[active].restPaused} onToggle={data.clocks[active].restPaused?resumeRest:pauseRest} onReduce={reduceRest} onSkip={()=>open(active)} next="Training öffnen" actionLabel="Training öffnen" label={data.plans.find(item=>item.id===active)?.name}/>}</>}
-      {page === 'Training' && (plan || draft) && <>{library&&draft?<ExerciseLibrary inline existing={draft.exercises} custom={data.customExercises??[]} onCreate={item=>setData(current=>({...current,customExercises:[...(current.customExercises??[]).filter(ex=>ex.name.toLowerCase()!==item.name.toLowerCase()),item]}))} onAdd={items=>{setDraft({...draft,exercises:[...draft.exercises,...items]});setLibrary(false);}} onClose={()=>setLibrary(false)}/>:editExercise&&draft?<ExerciseEdit inline globalRest={prefs.restSeconds} exercise={editExercise} onClose={()=>setEditExercise(null)} onSave={item=>{setDraft({...draft,exercises:draft.exercises.map(ex=>ex.id===item.id?item:ex)});setEditExercise(null);}} onRemove={()=>{setDraft({...draft,exercises:draft.exercises.filter(ex=>ex.id!==editExercise.id)});setEditExercise(null);}}/>:exercise?<SetScreen key={ex.id} ex={ex} rows={session[ex.id]} onRows={rows=>updateRows(ex.id,rows)} onCelebrate={fire} pauseSeconds={restSeconds(ex,prefs.restSeconds)} onSetDone={(rows,index)=>completeSet(ex,rows,index)} unit={prefs.unit} elapsed={activeWorkout?workoutTime:null} onBack={()=>showExercise(null)} onFinish={finishSheet} onProgress={()=>{go('Statistik');setProgressExercise(ex.name);}}/>:<>
+      {page === 'Dashboard' && <><Dashboard data={data} onWidgets={widgets=>setData(current=>({...current,widgets}))} onPlan={open} onEditPlan={item=>{open(item.id);setDraft(structuredClone(item));}} onTransfer={()=>setTransfer(true)} onNew={()=>setWizard(true)} onPlans={plans=>setData(current=>({...current,plans}))} profileAvatar={account.user||!accountClient?data.profile:undefined} onProfile={()=>setProfileOpen(true)} onOrder={dashboardOrder=>setData(current=>({...current,dashboardOrder}))} onCalendar={()=>go('Kalender')} onStats={()=>go('Statistik')} reveal={reveal} saved={finished} activePlanId={data.clocks?.[active]?.startedAt?active:null}/>{active&&(data.clocks[active]?.restUntil||data.clocks[active]?.restPaused)&&<RestBar dashboard remaining={Math.max(0,data.clocks[active].restPaused||Math.ceil((data.clocks[active].restUntil-now)/1000))} duration={data.clocks[active].restDuration} until={data.clocks[active].restUntil} paused={!!data.clocks[active].restPaused} onToggle={data.clocks[active].restPaused?resumeRest:pauseRest} onReduce={reduceRest} onSkip={()=>open(active)} next="Training öffnen" actionLabel="Training öffnen" label={data.plans.find(item=>item.id===active)?.name}/>}</>}
+      {page === 'Training' && (plan || draft) && <>{library&&draft?<ExerciseLibrary inline singleSelect={Boolean(replaceExerciseId)} existing={draft.exercises.filter(item=>item.id!==replaceExerciseId)} custom={data.customExercises??[]} onCreate={item=>setData(current=>({...current,customExercises:[...(current.customExercises??[]).filter(ex=>ex.name.toLowerCase()!==item.name.toLowerCase()),item]}))} onAdd={items=>{if(replaceExerciseId&&items[0]){const replacement=withExerciseDefaults(items[0]);setDraft({...draft,exercises:draft.exercises.map(ex=>ex.id===replaceExerciseId?replacement:ex)});}else setDraft({...draft,exercises:[...draft.exercises,...items.map(withExerciseDefaults)]});setReplaceExerciseId(null);setLibrary(false);}} onClose={()=>{setLibrary(false);setReplaceExerciseId(null);}}/>:editExercise&&draft?<ExerciseEdit inline globalRest={prefs.restSeconds} exercise={editExercise} onClose={()=>setEditExercise(null)} onSave={item=>{setDraft({...draft,exercises:draft.exercises.map(ex=>ex.id===item.id?item:ex)});setEditExercise(null);}} onRemove={()=>{setDraft({...draft,exercises:draft.exercises.filter(ex=>ex.id!==editExercise.id)});setEditExercise(null);}}/>:exercise?<SetScreen key={ex.id} ex={ex} rows={session[ex.id]} onRows={rows=>updateRows(ex.id,rows)} onCelebrate={fire} pauseSeconds={restSeconds(ex,prefs.restSeconds)} onSetDone={(rows,index)=>completeSet(ex,rows,index)} unit={prefs.unit} elapsed={activeWorkout?workoutTime:null} onBack={()=>showExercise(null)} onFinish={finishSheet} onProgress={()=>{go('Statistik');setProgressExercise(ex.name);}}/>:<>
         <div className="backline"><button className="circle" aria-label={draft?'Bearbeitung abbrechen':'Training einklappen'} onClick={() => draft&&plan?setDraft(null):draft?go('Dashboard'):closeWorkout()}>{draft?<ArrowLeft size={22}/>:<ArrowDown size={21}/>}</button>
-        {draft?<div className="workout-tools">{plan&&<button className="circle delete-plan" aria-label="Trainingstag löschen" title="Trainingstag löschen" onClick={()=>setRemovePlan(true)}><Trash2 size={19}/></button>}<button className="primary" disabled={!draft.name.trim()||!draft.exercises.length} onClick={()=>save({...draft,name:draft.name.trim()})}>Fertig</button></div>:<div className="workout-tools"><button className="circle" aria-label="Plan bearbeiten" title="Plan bearbeiten" onClick={()=>setPlanSettings({name:plan.name,day:plan.day||''})}><Pencil size={19}/></button>{!activeWorkout&&<button className="circle" aria-label="Trainingsvorlagen" title="Trainingsvorlagen" onClick={()=>{setWorkoutTemplateName(plan.name);setWorkoutTemplateOpen(true);}}><Layers size={19}/></button>}{activeWorkout&&<button className="circle discard-session" aria-label="Einheit verwerfen" onClick={()=>setConfirmFinish('discard')}><X size={19}/></button>}<button className={activeWorkout?'outline':'primary'} onClick={activeWorkout?setsDone?finish:finishSheet:startWorkout}>{activeWorkout?'Fertig':runningPlanId?'Laufendes Training öffnen':'Start'}</button></div>}</div>
+        {draft?<div className="workout-tools">{plan&&<button className="circle delete-plan" aria-label="Trainingstag löschen" title="Trainingstag löschen" onClick={()=>setRemovePlan(true)}><Trash2 size={19}/></button>}<button className="primary" disabled={!draft.name.trim()||!draft.exercises.length} onClick={()=>save({...draft,name:draft.name.trim()})}>Fertig</button></div>:<div className="workout-tools"><button className="circle" aria-label="Plan bearbeiten" title="Plan bearbeiten" onClick={()=>setDraft(structuredClone(plan))}><Pencil size={19}/></button>{!activeWorkout&&<button className="circle" aria-label="Trainingsvorlagen" title="Trainingsvorlagen" onClick={()=>{setWorkoutTemplateName(plan.name);setWorkoutTemplateOpen(true);}}><Layers size={19}/></button>}{activeWorkout&&<button className="circle discard-session" aria-label="Einheit verwerfen" onClick={()=>setConfirmFinish('discard')}><X size={19}/></button>}<button className={activeWorkout?'outline':'primary'} onClick={activeWorkout?setsDone?finish:finishSheet:startWorkout}>{activeWorkout?'Fertig':runningPlanId?'Laufendes Training öffnen':'Start'}</button></div>}</div>
         <header className="screen-title">{draft?<div className="simple-form"><h1>{draft.name||'Neuer Trainingstag'}</h1><label>Name des Trainingstags<input value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})} placeholder="z. B. Arme"/></label><button className="pref-row flat-setting" onClick={()=>setSelection('weekday')}>Wochentag <strong>{draft.day||'Flexibel'} <ChevronRight size={16}/></strong></button></div>:<><h1>{activeWorkout?<time>{formatTime(workoutTime)}</time>:plan.name}</h1><p>{activeWorkout&&plan.name+' · '}{completed} / {required.length} Pflichtübungen</p></>}</header>
         <div className="workout-rows">{(draft??plan).exercises.map((item,index,list)=>{
           const rows=session[item.id], done=isDone(rows,item), next=list[index+1];
           const linked=connects(item,next);
           const move=delta=>{const exercises=[...list];[exercises[index],exercises[index+delta]]=[exercises[index+delta],exercises[index]];setDraft({...draft,exercises});};
           return <React.Fragment key={item.id}><div className="workout-row" data-edit-id={draft?item.id:undefined}>
-            {draft&&<button type="button" className="editor-delete-action" aria-label={item.name+' entfernen'}><Trash2 size={20}/></button>}
+            {draft&&<div className="editor-row-actions"><button type="button" className="editor-replace-action" aria-label={item.name+' ersetzen'} title="Übung ersetzen"><RefreshCw size={18}/></button><button type="button" className="editor-delete-action" aria-label={item.name+' entfernen'} title="Übung entfernen"><Trash2 size={18}/></button></div>}
             {draft&&<span className="workout-progress edit-progress" aria-hidden="true"><Pencil size={17}/></span>}{!draft&&<button className="workout-progress" data-current={activeWorkout&&nextExercise?.id===item.id} aria-label={item.name+' öffnen · '+(rows??[]).filter(row=>row?.done).length+' von '+setCount(rows,item)+' Sätzen'} style={{'--done':Math.round(100*(rows??[]).filter(row=>row?.done).length/Math.max(1,setCount(rows,item)))+'%'}} onClick={()=>showExercise(item.id)}>{done?'✓':''}</button>}
             <button className="row-open" onClick={()=>draft?setEditExercise(item):showExercise(item.id)}><span><strong>{exerciseDisplayName(item.name,rows?.[0]?.equipment)}</strong><small>{setCount(rows,item)} Sätze · {item.reps} Wdh. · Pause {formatTime(restSeconds(item,prefs.restSeconds))}{item.optional&&<span className="optional-tag"> · Optional</span>}</small></span><ChevronRight size={17}/></button>
             {draft&&<div className="reorder"><button type="button" className="quiet editor-drag-handle" aria-label={item.name+' verschieben'} title="Ziehen zum Verschieben"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{[8,16].flatMap(x=>[5,12,19].map(y=><circle key={x+'-'+y} cx={x} cy={y} r="1.6"/>))}</svg></button></div>}
@@ -304,7 +327,7 @@ function App() {
     {wizard&&<PlanWizard onClose={()=>setWizard(false)} onManual={()=>{setWizard(false);go('Training');setDraft({id:crypto.randomUUID(),name:'',day:'',detail:'',exercises:[]});}} onSave={plans=>{setWizard(false);if(data.plans.length)setReplacement(plans);else setData(current=>({...current,plans}));}}/>}
     {selection==='weekday'&&draft&&<ChoiceSheet title="Wochentag" value={draft.day} options={ [['','Flexibel'],...weekDays.map(day=>[day,day])] } onSave={day=>{setDraft({...draft,day});setSelection(null);}} onClose={()=>setSelection(null)}/>}{selection==='plan-weekday'&&planSettings&&<ChoiceSheet title="Wochentag" value={planSettings.day} options={ [['','Flexibel'],...weekDays.map(day=>[day,day])] } onSave={day=>{setPlanSettings({...planSettings,day});setSelection(null);}} onClose={()=>setSelection(null)}/>}
     {templateCreate&&<BottomSheet title="Emoji-Vorlage speichern" onClose={()=>setTemplateCreate(false)}><label className="template-name">Name der Vorlage<input value={templateName} maxLength={40} autoFocus onChange={event=>setTemplateName(event.target.value)} placeholder="Meine Vorlage"/></label><p>Diese Emojis werden gespeichert: {prefs.symbols.join(' ')}</p><button className="primary full" disabled={!templateName.trim()} onClick={()=>{const item={id:crypto.randomUUID(),name:templateName.trim(),symbols:[...prefs.symbols]};setPref('customTemplates',[...(prefs.customTemplates??[]),item]);setTemplateCreate(false);}}>Vorlage speichern</button></BottomSheet>}
-    {workoutTemplateOpen&&plan&&!activeWorkout&&<BottomSheet title="Trainingsvorlagen" onClose={()=>setWorkoutTemplateOpen(false)}><p>Speichere oder übernimm nur die Reihenfolge der Übungen. Übungsdaten und Sätze bleiben unverändert.</p><label className="template-name">Name der Vorlage<input value={workoutTemplateName} maxLength={60} autoFocus onChange={event=>setWorkoutTemplateName(event.target.value)} placeholder="z. B. Unterkörper A"/></label><button className="primary full" disabled={!workoutTemplateName.trim()||!plan.exercises.length} onClick={saveExerciseOrderTemplate}>Aktuelle Reihenfolge speichern</button>{exerciseTemplates.length>0&&<div className="workout-template-list">{exerciseTemplates.map(template=><div className="workout-template-row" key={template.id}><button className="outline" onClick={()=>applyExerciseOrderTemplate(template)}><Layers size={17}/><span><strong>{template.name}</strong><small>{(template.exercises??[]).length} Übungen</small></span></button><button className="template-delete" aria-label={template.name+' löschen'} onClick={()=>setData(current=>({...current,exerciseOrderTemplates:(current.exerciseOrderTemplates??[]).filter(item=>item.id!==template.id)}))}><Trash2 size={17}/></button></div>)}</div>}</BottomSheet>}
+    {workoutTemplateOpen&&plan&&!activeWorkout&&<BottomSheet title="Trainingsvorlagen" onClose={()=>setWorkoutTemplateOpen(false)}><p>Die Vorlage speichert Übungen und Reihenfolge. Satzanzahl und Gewichte bleiben bei den einzelnen Übungen.</p><label className="template-name">Name der Vorlage<input value={workoutTemplateName} maxLength={60} autoFocus onChange={event=>setWorkoutTemplateName(event.target.value)} placeholder="z. B. Unterkörper A"/></label><button className="primary full" disabled={!workoutTemplateName.trim()||!plan.exercises.length} onClick={saveExerciseOrderTemplate}>Aktuelle Reihenfolge speichern</button>{exerciseTemplates.length>0&&<div className="workout-template-list">{exerciseTemplates.map(template=><div className="workout-template-row" key={template.id}><button className="outline" onClick={()=>applyExerciseOrderTemplate(template)}><Layers size={17}/><span><strong>{template.name}</strong><small>{(template.exercises??[]).length} Übungen</small></span></button><button className="template-delete" aria-label={template.name+' löschen'} onClick={()=>setData(current=>({...current,exerciseOrderTemplates:(current.exerciseOrderTemplates??[]).filter(item=>item.id!==template.id)}))}><Trash2 size={17}/></button></div>)}</div>}</BottomSheet>}
     {templateDelete&&<BottomSheet title="Vorlage löschen?" onClose={()=>setTemplateDelete(null)}><p>„{templateDelete.name}“ aus der Vorlagenliste entfernen? Deine aktuell ausgewählten Emojis bleiben erhalten.</p><button className="danger full" onClick={()=>{if(animationTemplates.some(item=>item.id===templateDelete.id))setPref('hiddenTemplates',[...(prefs.hiddenTemplates??[]),templateDelete.id]);else setPref('customTemplates',(prefs.customTemplates??[]).filter(item=>item.id!==templateDelete.id));setTemplateDelete(null);}}>Vorlage löschen</button></BottomSheet>}
     {selection==='rest'&&<NumberSheet title="Globale Satzpause" unit="Sek." value={prefs.restSeconds} step={15} onSave={value=>{setPref('restSeconds',value);setSelection(null);}} onClose={()=>setSelection(null)}/>}
     {confirmFinish==='choose'&&<BottomSheet title="Training abschließen" onClose={()=>setConfirmFinish(false)}><p>{setsDone?'Möchtest du die Einheit eintragen oder verwerfen?':'Du hast noch keine Sätze abgehakt. Du kannst die Trainingszeit trotzdem eintragen.'}</p><button className="outline full" onClick={()=>setConfirmFinish('discard')}>Einheit verwerfen</button><button className="primary full" onClick={finish}>Einheit eintragen</button></BottomSheet>}

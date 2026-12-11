@@ -14,8 +14,21 @@ const banners = [
 ];
 
 export function Avatar({ profile }) {
-  return profile?.avatar
-    ? <img className="profile-avatar-image" src={profile.avatar} alt="" />
+  const [staticAvatar,setStaticAvatar]=useState(null);
+  const source=profile?.avatar||'';
+  const animated=/^data:image\/gif/i.test(source)||/\.gif(?:[?#]|$)/i.test(source);
+  useEffect(()=>{
+    let active=true;
+    if(!animated){setStaticAvatar(source||null);return()=>{active=false;};}
+    const image=new Image();
+    if(/^https:\/\//i.test(source))image.crossOrigin='anonymous';
+    image.onload=()=>{try{const scale=Math.min(1,320/Math.max(image.naturalWidth,image.naturalHeight));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);if(active)setStaticAvatar(canvas.toDataURL('image/webp',.82));}catch{if(active)setStaticAvatar(null);}};
+    image.onerror=()=>{if(active)setStaticAvatar(null);};
+    image.src=source;
+    return()=>{active=false;image.onload=null;image.onerror=null;};
+  },[source,animated]);
+  return staticAvatar
+    ? <img className="profile-avatar-image" src={staticAvatar} alt="" />
     : <UserRound aria-hidden="true" size={23} />;
 }
 
@@ -29,7 +42,8 @@ const usernameErrorText=(value,english)=>english?({
   'Der Benutzername konnte nicht gespeichert werden. Bitte wähle ihn erneut.':'The username could not be saved. Please choose it again.',
 }[value]??value):value;
 
-const acceptedImages = 'image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif,.gif,.heic,.heif';
+const acceptedImages = 'image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,.heic,.heif';
+const acceptedBannerImages = acceptedImages + ',image/gif,.gif';
 
 function loadImage(url) {
   return new Promise((resolve,reject)=>{
@@ -101,6 +115,7 @@ function ProfileEditor({ profile, account, onClose, onSave }) {
       }
       const isGif=imageFile.type==='image/gif'||file?.name?.toLowerCase().endsWith('.gif');
       if(isGif){
+        if(name==='avatar')throw Error('Profilbilder bleiben statisch. Animierte GIFs kannst du als Banner verwenden.');
         if(imageFile.size>3_000_000)throw Error('Wähle ein GIF mit höchstens 3 MB.');
         if(!account?.user?.id&&imageFile.size>1_000_000)throw Error('Für ein lokales Profil muss das GIF höchstens 1 MB groß sein. Melde dich an, um größere GIFs zu teilen.');
         const preview=URL.createObjectURL(imageFile);
@@ -121,7 +136,7 @@ function ProfileEditor({ profile, account, onClose, onSave }) {
   }
   const imageField=(label,name)=>useNativePicker
     ? <button className="outline" type="button" disabled={loading} onClick={()=>image(name)}>{label} auswählen</button>
-    : <label>{label}<input disabled={loading} type="file" accept={acceptedImages} onChange={event=>image(name,event.currentTarget.files?.[0])}/></label>;
+    : <label>{label}<input disabled={loading} type="file" accept={name==='banner'?acceptedBannerImages:acceptedImages} onChange={event=>image(name,event.currentTarget.files?.[0])}/></label>;
   return <BottomSheet title="Profil bearbeiten" onClose={onClose} tall>
     <form className="simple-form" onSubmit={async event => {
       event.preventDefault();
@@ -230,7 +245,7 @@ export function ProfilePopup({ profile, account, onClose, onSettings, onSave }) 
       onClick={event=>{if(event.target===event.currentTarget)onClose();}}>
       <article className="profile-card">
         <header className="profile-banner" data-banner={profile.bannerPreset??'fjord'}>
-          {showProfile&&profile.banner&&<img src={profile.banner} alt=""/>}
+          {showProfile&&profile.banner&&<img src={profile.banner} alt="" onError={event=>{event.currentTarget.style.display='none';}}/>}
           <div className="profile-controls">
             <button type="button" className="circle" aria-label="Einstellungen" onClick={onSettings}><Settings size={19}/></button>
             <button type="button" className="circle" aria-label="Profil schließen" onClick={onClose}><X size={20}/></button>

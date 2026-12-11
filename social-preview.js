@@ -18,7 +18,7 @@
   let pendingAttachments=[],editingAttachments=[];const signedFiles=new Map();
   let publishQueue=Promise.resolve();
   let keyboardLayout=null,searchTimer=null,searchSequence=0,refreshSequence=0,sendingMessage=false,composerDraft='',pendingMessageId=null;
-  let people=[],remotePosts=[],sessionUser=null,serverError='',editingMessage=null,lastProfileSyncUser=null,lastProfileSyncSignature='';
+  let people=[],remotePosts=[],sessionUser=null,serverError='',editingMessage=null,lastProfileSyncUser=null,lastProfileSyncSignature='',profileSyncPromise=null;
   let view='feed', modal=null, returnView='feed', dock, appMain, root;
   try{if(typeof screen.orientation?.lock==='function')screen.orientation.lock('portrait').catch(()=>{});}catch{}
 
@@ -44,7 +44,20 @@
   const getPerson = id => {const person=people.find(item=>item.id===id)||SAMPLE_PEOPLE.find(item=>item.id===id);if(!person)return person;if(person.id!==sessionUser&&String(person.name||'').trim().toLowerCase()==='du')return {...person,name:person.handle||'Freund'};return person;};
   const bannerPreset = person => ['fjord','amber','violet','forest'].includes(person?.banner)?person.banner:'fjord';
   const isImageSource = value => typeof value==='string'&&(/^(data:image\/[a-z0-9.+-]+;base64,)/i.test(value)||/^https:\/\//i.test(value));
-  const profileBannerImage = person => isImageSource(person?.banner)?`<img class="sp-profile-banner-image" src="${esc(person.banner)}" alt="">`:'';
+  const profileBannerImage = person => isImageSource(person?.banner)?`<img class="sp-profile-banner-image" loading="lazy" decoding="async" src="${esc(person.banner)}" alt="">`:'';
+  const staticAvatarCache=new Map();
+  function freezeAnimatedAvatars(container=root){
+    if(!container)return;
+    for(const image of container.querySelectorAll('.sp-avatar img,.profile-avatar-image')){
+      const source=image.currentSrc||image.src;
+      if(!/^data:image\/gif/i.test(source)&&!/\.gif(?:[?#]|$)/i.test(source))continue;
+      if(image.dataset.staticPending)continue;
+      image.dataset.staticPending='true';image.style.visibility='hidden';
+      let pending=staticAvatarCache.get(source);
+      if(!pending){pending=new Promise(resolve=>{const frame=new Image();if(/^https:\/\//i.test(source))frame.crossOrigin='anonymous';frame.onload=()=>{try{const scale=Math.min(1,320/Math.max(frame.naturalWidth,frame.naturalHeight));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(frame.naturalWidth*scale));canvas.height=Math.max(1,Math.round(frame.naturalHeight*scale));canvas.getContext('2d').drawImage(frame,0,0,canvas.width,canvas.height);resolve(canvas.toDataURL('image/webp',.82));}catch{resolve(null);}};frame.onerror=()=>resolve(null);frame.src=source;});staticAvatarCache.set(source,pending);}
+      pending.then(url=>{if(!image.isConnected)return;if(url){image.src=url;image.style.visibility='';delete image.dataset.staticPending;}else{const parent=image.parentElement,initial=parent?.dataset.initial||'?';image.remove();if(parent)parent.textContent=initial;}});
+    }
+  }
   const shortStatus = value => { const original=String(value||'').trim(),words=original.split(/\s+/);let result='';for(let word of words){if(!result&&Array.from(word).length>24)word=`${Array.from(word).slice(0,21).join('')}…`;const next=result?`${result} ${word}`:word;if(Array.from(next).length>48)break;result=next;}return result===original?result:`${result||Array.from(words[0]||'').slice(0,21).join('')}…`; };
   const save = patch => {state={...state,...patch};const {shareWorkouts,shareExercises,shareSets,shareDuration,shareProgress,settingsVersion}=state;localStorage.setItem(STATE_KEY,JSON.stringify({shareWorkouts,shareExercises,shareSets,shareDuration,shareProgress,settingsVersion}));render();if('reactions' in patch)syncReactions(patch.reactions).catch(showServerError);if('shareWorkouts' in patch||'shareExercises' in patch||'shareSets' in patch||'shareDuration' in patch)publishWorkout().then(refreshSocial).catch(showServerError);};
   const getHistory = () => { try { const data=JSON.parse(localStorage.getItem('satzwerk-v2')||'{}'); return Array.isArray(data.history)?data.history:[]; } catch { return []; } };
@@ -62,7 +75,7 @@
   const openModal = (type,data,from=view) => { modal={type,data}; returnView=from; render(); };
   const closeModal = () => { modal=null; render(); };
   const go = next => { modal=null; view=next; render(); };
-  const profileButton = (person,cls='') => `<button type="button" class="sp-profile-trigger ${cls}" data-profile="${esc(person.id)}"><span class="sp-avatar sp-${bannerPreset(person)}">${person.avatar?`<img class="profile-avatar-image" src="${esc(person.avatar)}" alt="">`:esc(person.name.slice(0,1).toUpperCase())}</span><span class="sp-person-copy"><strong>${esc(person.name)}</strong><small>@${esc(person.handle)}${person.focus?` · ${esc(person.focus)}`:''}</small></span></button>`;
+  const profileButton = (person,cls='') => `<button type="button" class="sp-profile-trigger ${cls}" data-profile="${esc(person.id)}"><span class="sp-avatar sp-${bannerPreset(person)}" data-initial="${esc((person.name||'?').slice(0,1).toUpperCase())}">${person.avatar?`<img class="profile-avatar-image" src="${esc(person.avatar)}" alt="">`:esc(person.name.slice(0,1).toUpperCase())}</span><span class="sp-person-copy"><strong>${esc(person.name)}</strong><small>@${esc(person.handle)}${person.focus?` · ${esc(person.focus)}`:''}</small></span></button>`;
   const actions = (id,kind) => kind==='find'
     ? `<button class="sp-accept" data-action="add" data-id="${esc(id)}" aria-label="Freundschaftsanfrage senden">+</button>`
     : kind==='request'
@@ -189,7 +202,7 @@
   }
   function ownProfile(){let p={};try{p=JSON.parse(localStorage.getItem('satzwerk-v2')||'{}').profile||{};}catch{}const trigger=document.querySelector('.profile-trigger'),auth=authSession(),metadata=auth?.user?.user_metadata||{},handle=String(p.username||p.handle||metadata.username||p.name||'dein_profil').replace(/^@/,'');const placeholders=new Set(['du','ich','you','me','dein trainingsprofil','your profile']);const candidates=[p.displayName,p.name,metadata.display_name,metadata.full_name,metadata.name];const name=candidates.map(value=>String(value||'').trim()).find(value=>value&&!placeholders.has(value.toLocaleLowerCase()))||p.username||p.handle||metadata.username||handle||'Setwright';return {name,handle,avatar:p.avatar||trigger?.querySelector('img')?.src||''};}
   const avatarHTML=person=>person.avatar?`<img src="${esc(person.avatar)}" alt="">`:esc((person.name||'?').slice(0,1).toUpperCase());
-  function renderMessages(id){return (state.messages||[]).filter(message=>!id||message.id===id).map(message=>`<article class="sp-message ${message.authorId===sessionUser?'sp-message-own':''}" data-message-id="${esc(message.id)}"><button class="sp-avatar" data-profile="${esc(message.authorId)}">${avatarHTML(message)}</button><div class="sp-message-bubble"><button class="sp-message-author" data-profile="${esc(message.authorId)}">@${esc(message.handle)}</button>${message.text?`<p>${esc(message.text)}</p>`:''}${renderAttachments(message.attachments)}</div></article>`).join('');}
+  function renderMessages(id){return (state.messages||[]).filter(message=>!id||message.id===id).map(message=>`<article class="sp-message ${message.authorId===sessionUser?'sp-message-own':''}" data-message-id="${esc(message.id)}"><button class="sp-avatar" data-initial="${esc((message.name||'?').slice(0,1).toUpperCase())}" data-profile="${esc(message.authorId)}">${avatarHTML(message)}</button><div class="sp-message-bubble"><button class="sp-message-author" data-profile="${esc(message.authorId)}">@${esc(message.handle)}</button>${message.text?`<p>${esc(message.text)}</p>`:''}${renderAttachments(message.attachments)}</div></article>`).join('');}
   function renderComposer(){if(!sessionUser)return `<button type="button" class="sp-composer sp-login-composer" data-social-login>Zum Schreiben anmelden</button>`;return `<div class="sp-compose-stack" data-compose-stack><div class="sp-outside-previews"><div data-attachment-preview>${renderPendingAttachments()}</div></div><form class="sp-composer" data-composer><label class="sp-attach-button" aria-label="Datei oder Bild hinzufügen">${icon('clip')}<small data-attachment-count ${pendingAttachments.length+editingAttachments.length===0?'hidden':''}>${pendingAttachments.length+editingAttachments.length}/4</small><input type="file" multiple ${pendingAttachments.length+editingAttachments.length>=4?'disabled':''} data-attachment-input aria-label="Datei oder Bild hinzufügen"></label><div class="sp-compose-fields"><textarea rows="1" maxlength="4000" inputmode="text" placeholder="Nachricht schreiben…" aria-label="Nachricht schreiben" data-message-input></textarea></div><button type="submit" data-send-message disabled aria-label="Nachricht senden">${icon('send')}</button></form></div>`;}
   function updateAttachmentCount(){const count=pendingAttachments.length+editingAttachments.length;root.querySelectorAll('[data-attachment-count]').forEach(label=>{label.textContent=`${count}/4`;label.hidden=count===0;});const input=root.querySelector('[data-attachment-input]');if(input)input.disabled=count>=4||sendingMessage;}
   function clearPendingAttachments(){for(const item of pendingAttachments)if(item.previewUrl)URL.revokeObjectURL(item.previewUrl);pendingAttachments=[];}
@@ -199,7 +212,7 @@
   async function uploadAttachments(){for(const item of pendingAttachments){if(item.uploaded)continue;const path=`${sessionUser}/${pendingMessageId}/${item.id}`;await storageRequest('object/social-message-files/'+path,'POST',item.file,item.file.type||'application/octet-stream');item.uploaded={path,name:item.file.name,type:item.file.type,size:item.file.size};}return [...editingAttachments,...pendingAttachments.map(item=>item.uploaded)];}
   async function attachmentURL(path){let entry=signedFiles.get(path);if(!entry||entry.until<Date.now()){const result=await storageRequest('object/sign/social-message-files/'+path,'POST',JSON.stringify({expiresIn:600}));const signed=result.signedURL||result.signedUrl;entry={url:signed.startsWith('http')?signed:'https://vagcazatgskfdvwhbntk.supabase.co/storage/v1'+signed,until:Date.now()+540000};signedFiles.set(path,entry);}return entry.url;}
   async function hydrateAttachments(){for(const link of root.querySelectorAll('[data-file-path]')){try{const url=await attachmentURL(link.dataset.filePath);link.href=url+(url.includes('?')?'&':'?')+'download=';if(link.dataset.fileImage==='true'){const img=document.createElement('img');img.src=url;img.alt=link.getAttribute('aria-label')||link.textContent;img.loading='lazy';link.replaceChildren(img);}}catch{link.textContent+=' · nicht verfügbar';}}}
-  function updateFloatingControls(){if(!root||root.hidden)return;const anchor=root.querySelector('[data-compose-stack]')||root.querySelector('[data-composer]')||dock;if(!anchor)return;const rootRect=root.getBoundingClientRect(),anchorRect=anchor.getBoundingClientRect();root.style.setProperty('--social-scroll-button-bottom',`${Math.max(12,rootRect.bottom-anchorRect.top+12)}px`);}
+  function updateFloatingControls(){if(!root||root.hidden)return;const anchor=root.querySelector('[data-compose-stack]')||root.querySelector('[data-composer]')||dock;if(!anchor)return;const rootRect=root.getBoundingClientRect(),anchorRect=anchor.getBoundingClientRect(),safe=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-area-inset-bottom'))||0;root.style.setProperty('--social-scroll-button-bottom',`${Math.max(12,rootRect.bottom-anchorRect.top+12)}px`);const content=root.querySelector('.sp-content');if(content)content.style.paddingBottom=`${Math.max(300,rootRect.bottom-anchorRect.top+30+safe)}px`; }
   window.addEventListener('resize',()=>requestAnimationFrame(updateFloatingControls));
   function holdKeyboardLayout(){if(keyboardLayout)return;keyboardLayout={height:window.innerHeight,scrollY:window.scrollY,rootScroll:root.scrollTop,bodyStyle:document.body.getAttribute('style')};root.style.height=keyboardLayout.height+'px';root.style.bottom='auto';document.body.style.position='fixed';document.body.style.width='100%';document.body.style.top='0px';document.documentElement.classList.add('social-keyboard-open');}
   function releaseKeyboard(){if(!keyboardLayout)return;const layout=keyboardLayout;keyboardLayout=null;root.style.setProperty('--social-keyboard','0px');root.style.removeProperty('height');root.style.removeProperty('bottom');root.style.removeProperty('transform');if(layout.bodyStyle===null)document.body.removeAttribute('style');else document.body.setAttribute('style',layout.bodyStyle);document.documentElement.classList.remove('social-keyboard-open','social-keyboard-visible');window.scrollTo(0,layout.scrollY);root.scrollTop=layout.rootScroll;requestAnimationFrame(updateFloatingControls);}
@@ -218,7 +231,7 @@
       const person=data;title=person.name;
       const isFriend=state.friends.includes(person.id),isPending=state.outgoing.includes(person.id);
       const action=person.id===sessionUser?'':isFriend?'<span class="sp-profile-action is-friend">Freund</span>':isPending?`<button class="sp-profile-action is-pending" data-action="withdraw" data-id="${esc(person.id)}">Anfrage gesendet</button>`:`<button class="sp-profile-action" data-action="add" data-id="${esc(person.id)}">${icon('users')} Freund hinzufügen</button>`;
-      content=`<div class="sp-profile-banner sp-banner-${bannerPreset(person)}">${profileBannerImage(person)}</div><div class="sp-profile-card"><div class="sp-profile-topline"><div class="sp-profile-avatar-anchor"><span class="sp-avatar sp-profile-avatar sp-${bannerPreset(person)}">${person.avatar?`<img class="profile-avatar-image" src="${esc(person.avatar)}" alt="">`:esc(person.name.slice(0,1).toUpperCase())}</span>${person.status?`<span class="profile-status sp-profile-status">${esc(shortStatus(person.status))}</span>`:''}</div>${action}</div><h2>${esc(person.name)}</h2><p class="sp-handle">@${esc(person.handle)}${person.focus?` · ${esc(person.focus)}`:''}</p><p class="sp-bio">${esc(person.bio)}</p></div>`;
+      content=`<div class="sp-profile-banner sp-banner-${bannerPreset(person)}">${profileBannerImage(person)}</div><div class="sp-profile-card"><div class="sp-profile-topline"><div class="sp-profile-avatar-anchor"><span class="sp-avatar sp-profile-avatar sp-${bannerPreset(person)}" data-initial="${esc((person.name||'?').slice(0,1).toUpperCase())}">${person.avatar?`<img class="profile-avatar-image" src="${esc(person.avatar)}" alt="">`:esc(person.name.slice(0,1).toUpperCase())}</span>${person.status?`<span class="profile-status sp-profile-status">${esc(shortStatus(person.status))}</span>`:''}</div>${action}</div><h2>${esc(person.name)}</h2><p class="sp-handle">@${esc(person.handle)}${person.focus?` · ${esc(person.focus)}`:''}</p><p class="sp-bio">${esc(person.bio)}</p></div>`;
       return `<div class="sp-modal-backdrop sp-profile-backdrop" data-modal-backdrop><section class="sp-profile-dialog" role="dialog" aria-modal="true" aria-label="Profil von ${esc(title)}"><button class="sp-profile-close" data-modal-close aria-label="Schließen">${icon('close')}</button><div class="sp-profile-scroll">${content}</div></section></div>`;
     }else if(type==='remove'){
       title='Freund entfernen?';content=`<p>${esc(data.name)} wird aus deiner Freundesliste entfernt.</p><div class="sp-modal-actions"><button class="sp-secondary" data-modal-close>Abbrechen</button><button class="sp-danger" data-action="remove-confirm" data-id="${esc(data.id)}">Entfernen</button></div>`;
@@ -229,6 +242,8 @@
     return `<div class="sp-modal-backdrop" data-modal-backdrop><section class="sp-sheet ${isRequests?'sp-requests-sheet':type==='message'||type==='remove'?'sp-compact-sheet':''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sp-sheet-handle" data-sheet-handle aria-label="Nach unten ziehen zum Schließen"><i></i></div><header class="sp-sheet-head"><button class="circle sp-back" data-modal-close aria-label="Schließen">${icon('down')}</button><h2>${esc(title)}</h2><span class="sp-close-placeholder" aria-hidden="true"></span></header><div class="sp-sheet-scroll">${content}</div></section></div>`;
   }
   function bindEvents(){
+    freezeAnimatedAvatars(root);
+    root.querySelectorAll('.sp-profile-banner-image').forEach(image=>image.addEventListener('error',()=>image.remove(),{once:true}));
     root.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>go(button.dataset.view)));
     root.querySelectorAll('[data-profile]').forEach(button=>button.addEventListener('click',()=>{const p=getPerson(button.dataset.profile);if(p)openModal('profile',p,view);}));
     root.querySelectorAll('[data-workout]').forEach(button=>button.addEventListener('click',()=>openModal('workout',remotePosts.find(item=>item.id===button.dataset.workout)?.body||getHistory().find(item=>item.id===button.dataset.workout)||{},view)));
@@ -343,16 +358,24 @@
     await fetch(`${SUPABASE_URL}/storage/v1/object/${PROFILE_MEDIA_BUCKET}`,{method:'DELETE',headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${session?.access_token||''}`,'Content-Type':'application/json'},body:JSON.stringify({prefixes:[path]})});
   }
   async function syncOwnProfile(profile,userId){
-    const signature=JSON.stringify(profile);
-    if(lastProfileSyncUser===userId&&lastProfileSyncSignature===signature)return;
-    const current=(await api(`social_profiles_test?id=eq.${userId}&select=avatar,banner&limit=1`))[0]||{};
-    const synced={...profile,avatar:await publishProfileMedia(profile.avatar,userId,'avatar'),banner:await publishProfileMedia(profile.banner,userId,'banner')};
-    await api('social_profiles_test','POST',synced);
-    lastProfileSyncUser=userId;lastProfileSyncSignature=signature;
-    if(current.avatar!==synced.avatar)await removeProfileMedia(current.avatar,userId);
-    if(current.banner!==synced.banner&&current.banner!==current.avatar)await removeProfileMedia(current.banner,userId);
+    if(profileSyncPromise)return profileSyncPromise;
+    profileSyncPromise=(async()=>{
+      const signature=JSON.stringify(profile);
+      if(lastProfileSyncUser===userId&&lastProfileSyncSignature===signature)return;
+      const current=(await api(`social_profiles_test?id=eq.${userId}&select=avatar,banner&limit=1`))[0]||{};
+      const synced={...profile,avatar:current.avatar??null,banner:current.banner??null};
+      for(const field of ['avatar','banner']){
+        try{synced[field]=await publishProfileMedia(profile[field],userId,field);}
+        catch(error){console.warn('Social profile media was not synced:',field,error);}
+      }
+      await api('social_profiles_test','POST',synced);
+      lastProfileSyncUser=userId;lastProfileSyncSignature=signature;
+      if(current.avatar!==synced.avatar)await removeProfileMedia(current.avatar,userId);
+      if(current.banner!==synced.banner&&current.banner!==current.avatar)await removeProfileMedia(current.banner,userId);
+    })();
+    try{return await profileSyncPromise;}finally{profileSyncPromise=null;}
   }
-  function showServerError(error){serverError=error.message||'Social konnte nicht synchronisiert werden.';if(root&&!root.hidden){let status=root.querySelector('[data-social-error]');if(!status){status=document.createElement('p');status.dataset.socialError='true';status.setAttribute('role','alert');root.querySelector('.sp-content')?.prepend(status);}status.textContent=serverError;}}
+  function showServerError(error){serverError=error.message||'Social konnte nicht synchronisiert werden.';if(!root||root.hidden)return;if(view==='feed'){render();return;}let status=root.querySelector('[data-social-error]');if(!status){status=document.createElement('p');status.dataset.socialError='true';status.setAttribute('role','alert');root.querySelector('.sp-content')?.prepend(status);}status.textContent=serverError;}
   async function searchPeople(value,sequence){const query=value.trim().replace(/^@/,'').replace(/[^\p{L}\p{N}_ -]/gu,'').slice(0,64),container=root.querySelector('.sp-results'),hint=root.querySelector('.sp-search-hint'),empty=root.querySelector('.sp-no-results');if(!query){if(container)container.innerHTML='';if(hint)hint.hidden=false;if(empty)empty.hidden=true;return;}if(hint)hint.hidden=true;const filter=`&or=(handle.ilike.${encodeURIComponent(query)}*,name.ilike.${encodeURIComponent(query)}*)`;const results=await api(`social_profiles_test?select=*&id=neq.${sessionUser}${filter}&order=handle.asc&limit=30`);if(sequence!==searchSequence||view!=='find')return;for(const person of results){const index=people.findIndex(p=>p.id===person.id);if(index<0)people.push({...person,focus:''});else people[index]={...person,focus:''};}const candidates=results.filter(person=>person.id!==sessionUser&&![...state.friends,...state.incoming,...state.outgoing].includes(person.id));if(!container)return;container.innerHTML=candidates.map(person=>profileRow(person,'find')).join('');container.querySelectorAll('[data-profile]').forEach(button=>button.addEventListener('click',()=>openModal('profile',getPerson(button.dataset.profile))));container.querySelectorAll('[data-action]').forEach(button=>button.addEventListener('click',()=>friendAction(button.dataset.action,button.dataset.id).catch(showServerError)));if(empty)empty.hidden=!!candidates.length;}
   async function friendAction(action,id){if(action==='remove-open'){openModal('remove',getPerson(id));return;}if(action==='add')await api('social_friends_test','POST',{sender:sessionUser,recipient:id});else if(action==='accept')await api(`social_friends_test?sender=eq.${id}&recipient=eq.${sessionUser}`,'PATCH',{status:'accepted'});else if(['decline','withdraw','remove-confirm'].includes(action))await api(`social_friends_test?or=(and(sender.eq.${sessionUser},recipient.eq.${id}),and(sender.eq.${id},recipient.eq.${sessionUser}))`,'DELETE');if(action==='remove-confirm')modal=null;await refreshSocial();if(modal)render();}
   async function syncReactions(reactions){for(const [postId,entry] of Object.entries(reactions)){if(!remotePosts.some(p=>p.id===postId))continue;if(entry.you){const existing=await api(`social_reactions_test?post_id=eq.${postId}&user_id=eq.${sessionUser}`);if(existing[0])await api(`social_reactions_test?post_id=eq.${postId}&user_id=eq.${sessionUser}`,'PATCH',{emoji:entry.you});else await api('social_reactions_test','POST',{post_id:postId,user_id:sessionUser,emoji:entry.you});}else await api(`social_reactions_test?post_id=eq.${postId}&user_id=eq.${sessionUser}`,'DELETE');}await refreshSocial();}
@@ -371,7 +394,7 @@
     const profile=ownProfile(),usernames=await api(`setwright_usernames?user_id=eq.${sessionUser}&select=username`);
     if(usernames[0]?.username)profile.handle=usernames[0].username;
     let card={};try{card=JSON.parse(localStorage.getItem('satzwerk-v2')||'{}').profile||{};}catch{}
-    await syncOwnProfile({id:sessionUser,...profile,bio:card.bio||'',status:card.status||'',banner:card.banner||'fjord'},sessionUser);
+    syncOwnProfile({id:sessionUser,...profile,bio:card.bio||'',status:card.status||'',banner:card.banner||'fjord'},sessionUser).catch(error=>console.warn('Social profile sync skipped:',error));
     const [profiles,friends,posts,reactions]=await Promise.all([api('social_profiles_test?select=*&limit=200'),api('social_friends_test?select=*'),api('social_posts_test?select=*&order=created_at.desc&limit=200'),api('social_reactions_test?select=*')]);
     if(sequence!==refreshSequence)return;
     people=profiles.map(p=>({...p,focus:''}));
