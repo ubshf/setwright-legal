@@ -1,6 +1,6 @@
 
-const cache = "satzwerk-shell-web-push-rest-reminders1";
-const build = "2026-12-10-web-push-rest-reminders1";
+const cache = "satzwerk-shell-push-settings-visibility2";
+const build = "2026-12-11-push-settings-visibility2";
 const files = ["./","./assets/index-workout17.js","./assets/heic-to-QThle6kS.js","./assets/web-Bv7ew3sn.js","./assets/web-CsZm5kQ0.js","./assets/web-DdII4VXi.js","./assets/web-YJ3fPb9Y.js","./assets/index-7Eyyy03Q.css","./app-update-v3.css","./app-update-v3.js","./editor-interactions-v1.css","./editor-interactions-v1.js","./editor-polish-v1.css","./hotfix.css","./i18n-complete-v1.js","./manifest.webmanifest","./privacy-en.html","./privacy.html","./setwright.svg","./setwright-artwork.png","./setwright-icon-192-v2.png","./stats-dropdown-v1.css","./terms-en.html","./terms.html","./ui-polish.css","./version.json","./app-shell.css","./social-preview.css","./social-preview.js","./felix-test.css","./plan-edit-sheet.css","./plan-edit-sheet.js","./push-notifications-v1.css","./push-notifications-v1.js"];
 self.addEventListener('install', event => event.waitUntil(caches.open(cache).then(store =>
   store.addAll(files.map(file => new Request(file, { cache: 'reload' })))

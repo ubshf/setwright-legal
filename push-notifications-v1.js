@@ -3,6 +3,7 @@
   const SUPABASE_KEY = 'sb_publishable_rckKi68fVvPM9MV2HzG6ww_BUE9YuEI';
   const STATE_KEY = 'satzwerk-v2';
   const JOBS_KEY = 'setwright-push-schedule-v1';
+  const WORKOUT_REMINDER_KEY = 'setwright-push-workout-reminder-v1';
   const ENDPOINT = `${SUPABASE_URL}/functions/v1/push-notifications`;
   let busy = false;
   let syncQueued = false;
@@ -27,17 +28,30 @@
   const standalone = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 
   function getControl() {
-    let panel = document.querySelector('[data-push-settings]');
-    if (panel) return panel;
-    const general = [...document.querySelectorAll('section.sheet.preferences')]
+    const settingsMain = [...document.querySelectorAll('main.app-main')].find(main =>
+      [...main.querySelectorAll('.screen-title h1')].some(title => /^(Einstellungen|Settings)$/i.test(title.textContent.trim()))
+    );
+    const general = [...(settingsMain?.querySelectorAll('section.sheet.preferences') || [])]
       .find(section => /Globale Satzpause|Global rest/i.test(section.innerText || ''));
+    let panel = document.querySelector('[data-push-settings]');
+    if (panel && (!general || panel.parentElement !== general)) {
+      panel.remove();
+      panel = null;
+    }
     if (!general) return null;
+    if (panel) return panel;
     panel = document.createElement('section');
     panel.className = 'sheet preferences push-notification-settings';
     panel.dataset.pushSettings = 'true';
-    panel.innerHTML = '<h2>Benachrichtigungen</h2><p class="push-notification-note">Satzpausen-Ende und die Erinnerung nach drei Stunden erhalten.</p><button type="button" class="outline full" data-push-toggle>Benachrichtigungen werden geprüft …</button><small class="push-notification-status" data-push-status aria-live="polite"></small>';
-    general.after(panel);
+    panel.innerHTML = '<h2>Benachrichtigungen</h2><p class="push-notification-note">Satzpausen-Ende auf diesem Gerät erhalten.</p><button type="button" class="outline full" data-push-toggle>Benachrichtigungen werden geprüft …</button><small class="push-notification-status" data-push-status aria-live="polite"></small><label class="pref-row push-workout-reminder"><span><strong>Nach drei Stunden erinnern</strong><small>Benachrichtigen, wenn eine Einheit länger als drei Stunden läuft.</small></span><input type="checkbox" data-push-workout-reminder></label>';
+    general.append(panel);
     panel.querySelector('[data-push-toggle]').addEventListener('click', togglePush);
+    const workoutReminder = panel.querySelector('[data-push-workout-reminder]');
+    workoutReminder.checked = localStorage.getItem(WORKOUT_REMINDER_KEY) !== 'false';
+    workoutReminder.addEventListener('change', () => {
+      localStorage.setItem(WORKOUT_REMINDER_KEY, String(workoutReminder.checked));
+      queueSync();
+    });
     updateControl();
     return panel;
   }
@@ -50,26 +64,32 @@
     const panel = getControl();
     if (!panel) return;
     const button = panel.querySelector('[data-push-toggle]');
+    const workoutReminder = panel.querySelector('[data-push-workout-reminder]');
+    workoutReminder.checked = localStorage.getItem(WORKOUT_REMINDER_KEY) !== 'false';
     if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) {
       button.textContent = 'Benachrichtigungen nicht verfügbar';
       button.disabled = true;
+      workoutReminder.disabled = true;
       message(isIOS() && !standalone() ? 'Auf dem iPhone zuerst „Zum Home-Bildschirm“ hinzufügen und die App von dort öffnen.' : 'Dieser Browser unterstützt keine Hintergrund-Benachrichtigungen.');
       return;
     }
     if (!session()?.access_token) {
       button.textContent = 'Bei Setwright anmelden';
       button.disabled = true;
+      workoutReminder.disabled = true;
       message('Für geräteübergreifende Push-Zustellung ist ein Setwright-Konto nötig.');
       return;
     }
     try {
       const subscription = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
       button.disabled = false;
+      workoutReminder.disabled = !subscription;
       button.textContent = subscription ? 'Benachrichtigungen ausschalten' : 'Benachrichtigungen einschalten';
       message(Notification.permission === 'denied' ? 'Benachrichtigungen sind in den Geräteeinstellungen blockiert.' : subscription ? 'Dieses Gerät ist für Satzpausen und die Drei-Stunden-Erinnerung angemeldet.' : 'Benachrichtigungen sind auf diesem Gerät ausgeschaltet.');
     } catch (error) {
       button.textContent = 'Benachrichtigungen prüfen';
       button.disabled = false;
+      workoutReminder.disabled = true;
       message(error.message || 'Die Push-Einstellung konnte nicht geprüft werden.');
     }
   }
@@ -111,10 +131,11 @@
     let data;
     try { data = JSON.parse(localStorage.getItem(STATE_KEY) || '{}'); } catch { data = {}; }
     const desired = {};
+    const includeWorkoutReminder = localStorage.getItem(WORKOUT_REMINDER_KEY) !== 'false';
     for (const [planId, clock] of Object.entries(data.clocks || {})) {
       if (!clock?.startedAt) continue;
       const safeId = String(planId).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
-      desired[`workout:${safeId}`] = Number(clock.startedAt) + 3 * 60 * 60 * 1000;
+      if (includeWorkoutReminder) desired[`workout:${safeId}`] = Number(clock.startedAt) + 3 * 60 * 60 * 1000;
       if (clock.restUntil && !clock.restPaused && Number(clock.restUntil) > Date.now()) {
         desired[`rest:${safeId}`] = Number(clock.restUntil);
       }
