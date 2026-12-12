@@ -246,6 +246,24 @@ body:has(> .social-preview-screen:not([hidden])) .app nav.tabbar.glass-dock { po
 .social-preview-screen .sp-content { padding-bottom:calc(180px + env(safe-area-inset-bottom,0px)); }
 .social-preview-screen .sp-composer { background:#0b141b !important;-webkit-backdrop-filter:none;backdrop-filter:none; }
 body:has(> .social-preview-screen:not([hidden])) .app nav.tabbar.glass-dock button[data-dock-tab]:not([data-social-tab])[aria-current] { background:transparent;border-color:transparent;box-shadow:none;color:var(--muted); }
+@media (max-width:849px) {
+  body:has(.glass-dock) .app::after,
+  .social-preview-screen:not([hidden])::after {
+    content:"";
+    position:fixed;
+    inset:auto 0 0;
+    height:calc(112px + env(safe-area-inset-bottom,0px));
+    pointer-events:none;
+    background:linear-gradient(transparent,color-mix(in srgb,var(--canvas) 22%,transparent));
+    -webkit-backdrop-filter:blur(20px);
+    backdrop-filter:blur(20px);
+    -webkit-mask-image:linear-gradient(transparent,#0006 38%,black 78%);
+    mask-image:linear-gradient(transparent,#0006 38%,black 78%);
+  }
+  body:has(.glass-dock) .app::after { z-index:59; }
+  body:has(> .social-preview-screen:not([hidden])) .app::after { content:none; }
+  .social-preview-screen:not([hidden])::after { z-index:3; }
+}
 .sp-login-composer { justify-content:center; }
 .sp-login-composer button { width:auto;padding:0 16px;font:inherit;font-weight:600; }
 
