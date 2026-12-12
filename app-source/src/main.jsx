@@ -308,8 +308,8 @@ function App() {
           <h2>Darstellung</h2>
           <PreferenceChoice label="Farbschema" value={prefs.theme} options={[['dark','Dunkel'],['light','Hell']]} onChange={value=>setPref('theme',value)}/>
           <PreferenceChoice label="Hintergrund" value={prefs.backdrop} options={[['glow-only','Leuchten'],['dot-fade','Punktnebel']]} onChange={value=>setPref('backdrop',value)}/>
-          <PreferenceChoice label="Satzpausen-Ton" value={prefs.restSound} options={ [['boxing','Boxglocke'],['chime','Klarer Glockenton'],['digital','Digitaler Ton'],['wood','Holzklopfen']] } onChange={value=>{setPref('restSound',value);previewRestSound(value);}}/>
-          <button type="button" className="outline full" onClick={()=>previewRestSound(prefs.restSound)}>Ton abspielen</button>
+          <PreferenceChoice label="Satzpausen-Ton" value={prefs.restSound} options={ [['off','Lautlos'],['boxing','Boxglocke'],['chime','Klarer Glockenton'],['digital','Digitaler Ton'],['wood','Holzklopfen']] } onChange={value=>{setPref('restSound',value);previewRestSound(value);}}/>
+          <button type="button" className="outline full" disabled={prefs.restSound==='off'} onClick={()=>previewRestSound(prefs.restSound)}>Ton abspielen</button>
         </section>
         <section className="sheet preferences"><h2>Allgemein</h2>
           <PreferenceChoice label="Sprache" value={prefs.language??'de'} options={[['de','Deutsch'],['en','English']]} displayValue={prefs.language==='en'?'English':'Deutsch'} onChange={value=>{applyLanguage(value);setPref('language',value);}}/>

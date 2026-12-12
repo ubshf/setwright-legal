@@ -116,6 +116,7 @@ function getBuffer(context,kind,tone='boxing',strike=0){
 }
 
 export function primeTimerAudio(tone='boxing'){
+  if(tone==='off')return false;
   // Don't claim the system playback session: that creates a lock-screen media
   // player and can interrupt audio from another app (including dictation).
   const context=getAudioContext();
@@ -143,13 +144,14 @@ function playCountdown(){playBuffer('countdown');}
 function playEndStrike(tone='boxing',strike=0){playBuffer('end',validTone(tone),strike);}
 
 export function previewRestSound(tone='boxing'){
+  if(tone==='off')return;
   const safeTone=validTone(tone),offsets=soundSpecs[safeTone].offsets;
   playEndStrike(safeTone,0);
   offsets.slice(1).forEach((offset,index)=>setTimeout(()=>playEndStrike(safeTone,index+1),offset));
 }
 
 export function scheduleRestSounds(until,tone='boxing'){
-  if(!until)return()=>{};
+  if(!until||tone==='off')return()=>{};
   const safeTone=validTone(tone),timers=[];
   let cancelled=false;
   const schedule=(timestamp,id,callback)=>{
