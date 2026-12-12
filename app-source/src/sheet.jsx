@@ -31,12 +31,12 @@ export function BottomSheet({title, onClose, children, tall = false, className =
 export function ChoiceSheet({title,options,value,onSave,onClose}){
   return <BottomSheet title={title} onClose={onClose}><div className="stat-options">{options.map(([id,label])=><button key={id} type="button" aria-pressed={id===value} onClick={()=>onSave(id)}>{label}{id===value&&<Check size={18}/>}</button>)}</div></BottomSheet>;
 }
-export function NumberSheet({title,value,unit,step=1,max=1800,decimal=false,clear=false,wheelOnly=false,onSave,onClose}){
+export function NumberSheet({title,value,unit,step=1,max=1800,decimal=false,clear=false,wheelOnly=false,replaceOnFirstInput=false,onSave,onClose}){
   const locale=currentLocale();
   const format=new Intl.NumberFormat(locale,{maximumFractionDigits:2});
   const decimalMark=locale==='en-US'?'.':',';
   const [draft,setDraft]=useState(value==null||value===''?'':String(value));
-  const [replace,setReplace]=useState(false);
+  const [replace,setReplace]=useState(replaceOnFirstInput);
   const gesture=useRef(null);
   const [reelOffset,setReelOffset]=useState(0);
   const [pressed,setPressed]=useState(null);

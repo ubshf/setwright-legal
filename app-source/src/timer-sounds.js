@@ -4,6 +4,7 @@ const sampleCache = new Map();
 const waveCache = new Map();
 const audioBufferCache = new WeakMap();
 let audioContext;
+let suspendTimer;
 let mediaPlayers;
 let mediaStrikeIndex = 0;
 
@@ -102,6 +103,13 @@ function getAudioContext() {
   return audioContext;
 }
 
+function suspendWhenIdle(context){
+  clearTimeout(suspendTimer);
+  suspendTimer=setTimeout(()=>{
+    if(context.state==='running')context.suspend().catch(()=>{});
+  },1300);
+}
+
 function getBuffer(context,kind,tone='boxing',strike=0){
   let cache=audioBufferCache.get(context);
   if(!cache){cache=new Map();audioBufferCache.set(context,cache);}
@@ -120,7 +128,8 @@ export function primeTimerAudio(tone='boxing'){
   // Don't claim the system playback session: that creates a lock-screen media
   // player and can interrupt audio from another app (including dictation).
   const context=getAudioContext();
-  if(context&&context.state!=='running')context.resume().catch(()=>{});
+  if(context&&context.state!=='running')context.resume().then(()=>suspendWhenIdle(context)).catch(()=>{});
+  else if(context)suspendWhenIdle(context);
   return !!context;
 }
 
@@ -129,7 +138,8 @@ function playBuffer(kind,tone='boxing',strike=0){
   if(!context)return false;
   const start=()=>{
     try{
-      const source=context.createBufferSource();source.buffer=getBuffer(context,kind,tone,strike);source.connect(context.destination);source.start(0);return true;
+      clearTimeout(suspendTimer);
+      const source=context.createBufferSource();source.buffer=getBuffer(context,kind,tone,strike);source.connect(context.destination);source.onended=()=>suspendWhenIdle(context);source.start(0);return true;
     }catch{return false;}
   };
   if(context.state!=='running'){
