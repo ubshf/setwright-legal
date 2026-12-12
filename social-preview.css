@@ -163,9 +163,8 @@ nav.tabbar.glass-dock [data-social-tab] svg { width:23px;height:23px;fill:none;s
 .sp-profile-banner { border-radius:0;height:140px; }
 .sp-profile-card { padding:0 20px 22px; }
 .sp-reaction-area { position:relative; display:flex;flex-wrap:wrap;gap:6px;min-height:0;margin-top:10px; }
-.sp-reaction-add { display:grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid rgba(191,220,234,.22);border-radius:50%;color:#eaf4f6;background:rgba(5,12,18,.38);cursor:pointer;transition:background .16s ease,transform .16s ease; }
-.sp-reaction-add:active { background:rgba(183,225,237,.2);transform:scale(1.08); }
-.sp-reaction-add svg { width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round; }
+.sp-feed-card { transform:translateX(var(--reaction-swipe,0px));transition:transform .16s ease-out;touch-action:pan-y; }
+.sp-feed-card.sp-feed-swiping { transition:none; }
 .sp-reaction-badge { display:flex;align-items:center;justify-content:center;gap:5px;min-width:36px;height:36px;padding:0 9px;border:1px solid rgba(191,220,234,.22);border-radius:999px;color:white;background:rgba(5,12,18,.6);font-size:18px;cursor:pointer; }
 .sp-reaction-badge span { font-size:12px;color:#c5d5dc; }
 .sp-reaction-badge.is-yours { border-color:#b9e5ee88;background:#b9e5ee20; }

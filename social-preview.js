@@ -160,7 +160,7 @@
     const id=String(workout.id||'sample');
     const reactions=Object.values(state.reactions?.[id]||{}).filter(Boolean),groups=[...new Set(reactions)].map(emoji=>{const count=reactions.filter(value=>value===emoji).length;return `<button class="sp-reaction-badge ${state.reactions?.[id]?.you===emoji?'is-yours':''}" data-badge-emoji="${esc(emoji)}" data-id="${esc(id)}" aria-label="${emoji}${count>1?`, ${count} Reaktionen`:''}">${emoji}${count>1?`<span>${count}</span>`:''}</button>`;}).join('');
     const presets=['💪','👏','🔥','❤️','🙌'].map(emoji=>`<button type="button" data-reaction="${emoji}" data-id="${esc(id)}" aria-label="Reagieren mit ${emoji}">${emoji}</button>`).join('');
-    return `<article class="sp-card sp-feed-card" data-feed-card="${esc(id)}"><div class="sp-card-head">${profileButton(person,'sp-feed-profile')}<span class="sp-chip">${own?'Du':'Freund'}</span><small>${esc(postTime(workout.at))}</small></div><div class="sp-workout-open"><span class="sp-workout-name">${esc(workout.name||'Training')}</span>${summary}<button class="sp-detail-link" data-workout="${esc(id)}">Details ${icon('back')}</button></div><div class="sp-reaction-area" data-reaction-area>${groups}<button type="button" class="sp-reaction-add" data-open-reaction-picker aria-label="Auf Training reagieren" title="Reagieren">${icon('plus')}</button><div class="sp-reaction-picker" data-reaction-picker hidden>${presets}<label class="sp-emoji-add" aria-label="Eigenes Emoji hinzufügen">${icon('plus')}<input type="text" inputmode="text" enterkeyhint="done" maxlength="32" autocomplete="off" data-custom-emoji="${esc(id)}" aria-label="Emoji eingeben"></label></div></div></article>`;
+    return `<article class="sp-card sp-feed-card" data-feed-card="${esc(id)}"><div class="sp-card-head">${profileButton(person,'sp-feed-profile')}<span class="sp-chip">${own?'Du':'Freund'}</span><small>${esc(postTime(workout.at))}</small></div><div class="sp-workout-open"><span class="sp-workout-name">${esc(workout.name||'Training')}</span>${summary}<button class="sp-detail-link" data-workout="${esc(id)}">Details ${icon('back')}</button></div><div class="sp-reaction-area" data-reaction-area>${groups}<div class="sp-reaction-picker" data-reaction-picker hidden>${presets}<label class="sp-emoji-add" aria-label="Eigenes Emoji hinzufügen">${icon('plus')}<input type="text" inputmode="text" enterkeyhint="done" maxlength="32" autocomplete="off" data-custom-emoji="${esc(id)}" aria-label="Emoji eingeben"></label></div></div></article>`;
   }
   function renderRequests(){
     const incoming=state.incoming.map(getPerson).filter(Boolean),outgoing=state.outgoing.map(getPerson).filter(Boolean);
@@ -274,21 +274,17 @@
     root.querySelectorAll('[data-modal-close]').forEach(button=>button.addEventListener('click',closeModal));
     root.querySelector('[data-modal-backdrop]')?.addEventListener('click',event=>{if(event.target===event.currentTarget)closeModal();});
     root.querySelectorAll('[data-feed-card]').forEach(card=>{
-      let timer=null,held=false;
-      card.addEventListener('pointerdown',event=>{
-        if(event.target.closest('button:not(.sp-reaction-badge),a,input'))return;
-        held=false;timer=setTimeout(()=>{held=true;card.querySelector('.sp-reaction-picker')?.removeAttribute('hidden');},480);
-      });
-      card.addEventListener('contextmenu',event=>{if(held)event.preventDefault();});
-      ['pointerup','pointercancel','pointerleave'].forEach(type=>card.addEventListener(type,()=>clearTimeout(timer)));
-      card.addEventListener('click',event=>{if(held){event.preventDefault();event.stopPropagation();held=false;}},true);
+      let startX=0,startY=0,offset=0,tracking=false;
+      card.addEventListener('pointerdown',event=>{if(event.target.closest('button,a,input'))return;startX=event.clientX;startY=event.clientY;offset=0;tracking=true;});
+      card.addEventListener('pointermove',event=>{if(!tracking)return;const dx=event.clientX-startX,dy=event.clientY-startY;if(dx>8&&Math.abs(dx)>Math.abs(dy)*1.3){event.preventDefault();offset=Math.min(88,Math.max(0,dx));card.classList.add('sp-feed-swiping');card.style.setProperty('--reaction-swipe',`${offset}px`);}});
+      const endSwipe=event=>{if(!tracking)return;tracking=false;const dx=event.clientX-startX,dy=event.clientY-startY;card.classList.remove('sp-feed-swiping');card.style.removeProperty('--reaction-swipe');if(dx>56&&Math.abs(dx)>Math.abs(dy)*1.3)card.querySelector('[data-reaction-picker]')?.removeAttribute('hidden');};
+      card.addEventListener('pointerup',endSwipe);card.addEventListener('pointercancel',endSwipe);
     });
     root.querySelectorAll('[data-reaction]').forEach(button=>button.addEventListener('click',event=>{
       event.stopPropagation();const reactions={...(state.reactions||{})},entry={...(reactions[button.dataset.id]||{})};
       if(entry.you===button.dataset.reaction)delete entry.you;else entry.you=button.dataset.reaction;
       reactions[button.dataset.id]=entry;save({reactions});
     }));
-    root.querySelectorAll('[data-open-reaction-picker]').forEach(button=>button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const picker=button.parentElement?.querySelector('[data-reaction-picker]');if(picker)picker.hidden=!picker.hidden;}));
     root.querySelectorAll('[data-own-reaction]').forEach(button=>button.addEventListener('click',event=>{
       event.stopPropagation();const reactions={...(state.reactions||{})},entry={...(reactions[button.dataset.ownReaction]||{})};delete entry.you;reactions[button.dataset.ownReaction]=entry;save({reactions});
     }));
