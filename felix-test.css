@@ -71,3 +71,19 @@
 .sp-request-tabs button { display:flex; align-items:center; justify-content:center; min-width:0; gap:8px; min-height:44px; border:0; color:#cad8de; background:transparent; font:inherit; font-weight:650; }
 .sp-request-tabs button+button { border-left:1px solid rgba(191,220,234,.15); }
 .sp-request-tabs button[aria-selected="true"] { color:white; background:rgba(166,219,232,.16); }
+
+/* Restored compact number wheel for sets and additional weight. */
+.bottom-sheet.number-entry-sheet .bottom-content { background:#080d13; color:#f5f7f9; border:1px solid #49515a; border-bottom:0; border-radius:30px 30px 0 0; box-shadow:none; padding:8px 18px calc(18px + env(safe-area-inset-bottom)); gap:8px; max-height:96dvh; }
+.bottom-sheet.number-entry-sheet .bottom-content > header { display:none; }
+.bottom-sheet.number-entry-sheet .grip i { background:#7d858d; width:60px; height:5px; }
+.bottom-sheet.number-entry-sheet .number-wheel { background:transparent!important; border:0!important; box-shadow:none!important; margin:0; grid-template-columns:52px 1fr 52px; }
+.bottom-sheet.number-entry-sheet .number-wheel > button { border:0; background:transparent; box-shadow:none; color:#f5f7f9; }
+.bottom-sheet.number-entry-sheet .reel-wheel .wheel-value { background:transparent; }
+.bottom-sheet.number-entry-sheet .wheel-value small { color:#8d949b; opacity:.34; }
+.bottom-sheet.number-entry-sheet .wheel-value strong { color:#fff; font-size:clamp(43px,11vw,57px); }
+.bottom-sheet.number-entry-sheet .keypad { gap:3px; }
+.bottom-sheet.number-entry-sheet .keypad button { min-height:78px; border:0; background:transparent; box-shadow:none; color:#f5f7f9; font-size:30px; font-weight:400; }
+.bottom-sheet.number-entry-sheet .keypad button:active { background:#ffffff19; border-radius:15px; }
+.bottom-sheet.number-entry-sheet .felix-mode-list.two-tabs { margin:8px 0 0; }
+.bottom-sheet.number-entry-sheet .felix-mode-list.two-tabs .outline { background:#ffffff0b; color:#f5f7f9; box-shadow:none; }
+.bottom-sheet.number-entry-sheet .felix-extra-remove { background:transparent; border:0; box-shadow:none; color:#d5dce1; }
