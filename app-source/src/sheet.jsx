@@ -4,13 +4,12 @@ import { currentLocale } from './i18n';
 
 let openSheets=0;
 let previousOverflow;
-export function BottomSheet({title, onClose, children, tall = false, className = '', dismissible = true, hideHeader = false, initialFocusRef = null}) {
+export function BottomSheet({title, onClose, children, tall = false, className = '', dismissible = true}) {
   const panel = useRef(null);
   const start = useRef(null);
   const [offset,setOffset] = useState(0);
   useEffect(() => {
     panel.current.showModal();
-    initialFocusRef?.current?.focus({preventScroll:true});
     if(openSheets++===0){previousOverflow=document.body.style.overflow;document.body.style.overflow='hidden';}
     return ()=>{if(--openSheets===0)document.body.style.overflow=previousOverflow;};
   }, []);
@@ -23,7 +22,7 @@ export function BottomSheet({title, onClose, children, tall = false, className =
     <div className="bottom-content" style={{'--drag':offset+'px'}}>
       <div className="grip" aria-hidden="true" onPointerDown={event=>{if(!dismissible)return;start.current=event.clientY;event.currentTarget.setPointerCapture(event.pointerId);}}
         onPointerMove={event=>{if(dismissible&&start.current!=null)setOffset(Math.max(0,event.clientY-start.current));}} onPointerUp={end} onPointerCancel={()=>{start.current=null;setOffset(0);}}><i/></div>
-      {!hideHeader&&<header><h2>{title}</h2>{dismissible&&<button className="icon-btn" type="button" aria-label="Schließen" onClick={onClose}><X size={20}/></button>}</header>}
+      <header><h2>{title}</h2>{dismissible&&<button className="icon-btn" type="button" aria-label="Schließen" onClick={onClose}><X size={20}/></button>}</header>
       {children}
     </div>
   </dialog>;
@@ -32,7 +31,7 @@ export function BottomSheet({title, onClose, children, tall = false, className =
 export function ChoiceSheet({title,options,value,onSave,onClose}){
   return <BottomSheet title={title} onClose={onClose}><div className="stat-options">{options.map(([id,label])=><button key={id} type="button" aria-pressed={id===value} onClick={()=>onSave(id)}>{label}{id===value&&<Check size={18}/>}</button>)}</div></BottomSheet>;
 }
-export function NumberSheet({title,value,unit,step=1,max=1800,decimal=false,clear=false,wheelOnly=false,replaceOnFirstInput=false,compact=false,tabs=null,activeTab=null,onTab,getTabValue,onRemove,autoSave=false,onChange,onSave,onClose}){
+export function NumberSheet({title,value,unit,step=1,max=1800,decimal=false,clear=false,wheelOnly=false,replaceOnFirstInput=false,onSave,onClose}){
   const locale=currentLocale();
   const format=new Intl.NumberFormat(locale,{maximumFractionDigits:2});
   const decimalMark=locale==='en-US'?'.':',';
@@ -41,9 +40,8 @@ export function NumberSheet({title,value,unit,step=1,max=1800,decimal=false,clea
   const gesture=useRef(null);
   const [reelOffset,setReelOffset]=useState(0);
   const [pressed,setPressed]=useState(null);
-  const wheelRef=useRef(null);
   useEffect(()=>{if(!pressed)return;const timeout=setTimeout(()=>setPressed(null),155);return()=>clearTimeout(timeout);},[pressed]);
-  const set=value=>{setDraft(value);setReplace(false);onChange?.(value===''?'':Math.min(max,Math.max(0,Number(value)||0)));};
+  const set=value=>{setDraft(value);setReplace(false);};
   const move=(delta,base=Number(draft)||0)=>set(String(Number(Math.min(max,Math.max(0,base+delta*step)).toFixed(2))));
   const type=key=>{
     if(key==='⌫'){set(replace?'':draft.slice(0,-1));return;}
@@ -53,11 +51,9 @@ export function NumberSheet({title,value,unit,step=1,max=1800,decimal=false,clea
     const next=key===','?(current||'0')+'.':(current==='0'?'':current)+key;
     if(Number(next)<=max)set(next);
   };
-  const sheetClass=compact||autoSave?'number-entry-sheet':'';
-  return <BottomSheet title={title} onClose={onClose} hideHeader={compact||autoSave} initialFocusRef={compact?wheelRef:null} className={sheetClass}>
-    {tabs&&<div className="felix-mode-list two-tabs">{tabs.map(([mode,label])=><button key={mode} type="button" className="outline" aria-pressed={mode===activeTab} onClick={()=>{const next=getTabValue?.(mode);setDraft(next==null||next===''?'':String(next));setReplace(replaceOnFirstInput);onTab?.(mode);}}>{label}</button>)}</div>}
-    <div className={'number-wheel'+(wheelOnly?' reel-wheel':'')}><button className={'quiet'+(compact?' wheel-step':'')} aria-label="Wert verringern" onClick={()=>move(-1)}><Minus size={21}/></button>
-      <div ref={wheelRef} className="wheel-value" role="spinbutton" tabIndex={0} aria-label={title} aria-valuemin={0} aria-valuemax={max} aria-valuenow={Number(draft)||0}
+  return <BottomSheet title={title} onClose={onClose}>
+    <div className={'number-wheel'+(wheelOnly?' reel-wheel':'')}><button className="quiet" aria-label="Wert verringern" onClick={()=>move(-1)}><Minus size={21}/></button>
+      <div className="wheel-value" role="spinbutton" tabIndex={0} aria-label={title} aria-valuemin={0} aria-valuemax={max} aria-valuenow={Number(draft)||0}
         onKeyDown={e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();move(e.key==='ArrowUp'?1:-1);}else if(/^[0-9]$/.test(e.key))type(e.key);else if(e.key==='Backspace')type('⌫');else if(e.key===','||e.key==='.')type(decimalMark);}}
         onWheel={e=>move(e.deltaY>0?1:-1)}
         onPointerDown={e=>{gesture.current={y:e.clientY,base:Number(draft)||0};e.currentTarget.setPointerCapture(e.pointerId);}}
@@ -65,10 +61,9 @@ export function NumberSheet({title,value,unit,step=1,max=1800,decimal=false,clea
         onPointerUp={()=>{gesture.current=null;setReelOffset(0);}} onPointerCancel={()=>{gesture.current=null;setReelOffset(0);}}>
         <div className="wheel-track" style={{transform:reelOffset?`translateY(${reelOffset}px)`:undefined}}>
         <small aria-hidden="true">{format.format(Math.max(0,(Number(draft)||0)-step))}</small><strong>{draft===''?'–':draft.replace('.',decimalMark)}{unit&&<span> {unit}</span>}</strong><small aria-hidden="true">{format.format(Math.min(max,(Number(draft)||0)+step))}</small></div>
-      </div><button className={'quiet'+(compact?' wheel-step':'')} aria-label="Wert erhöhen" onClick={()=>move(1)}><Plus size={21}/></button></div>
+      </div><button className="quiet" aria-label="Wert erhöhen" onClick={()=>move(1)}><Plus size={21}/></button></div>
     <div className="keypad">{['1','2','3','4','5','6','7','8','9',decimalMark,'0','⌫'].map(key=><button key={key} type="button" disabled={!decimal&&key===decimalMark} aria-label={key==='⌫'?(locale==='en-US'?'Delete digit':'Ziffer löschen'):key} data-pulsed={pressed?.key===key} onClick={()=>{type(key);setPressed({key});}}>{key}</button>)}</div>
-    {!compact&&!autoSave&&<button className="primary full" type="button" onClick={()=>onSave?.(draft===''&&clear?'':Math.min(max,Math.max(0,Number(draft)||0)))}>Übernehmen</button>}
-    {onRemove&&<button className="quiet full felix-extra-remove" type="button" onClick={onRemove}>Zusatzgewicht entfernen</button>}
+    <button className="primary full" type="button" onClick={()=>onSave(draft===''&&clear?'':Math.min(max,Math.max(0,Number(draft)||0)))}>Übernehmen</button>
   </BottomSheet>;
 }
 
