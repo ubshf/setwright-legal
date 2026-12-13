@@ -13,7 +13,7 @@ export const setCount=(rows,ex)=>rows==null?ex.sets:rows.length;
 export const isDone=(rows,ex)=>setCount(rows,ex)>0&&Array.from({length:setCount(rows,ex)},(_,i)=>rows?.[i]?.done).every(Boolean);
 const plannedReps=value=>{const match=String(value??'').match(/(\d+)(?:[–-](\d+))?/);return match?Math.round((Number(match[1])+Number(match[2]??match[1]))/2):'';};
 
-export function SetScreen({ex,rows,onRows,onCelebrate,pauseSeconds,onSetDone,unit,onProgress,onFinish,onBack,elapsed}){
+export function SetScreen({ex,rows,onRows,onCelebrate,pauseSeconds,onSetDone,unit,onProgress,onFinish,onBack,onNavigateExercise,hasPrevious,hasNext,elapsed}){
   const format=new Intl.NumberFormat(currentLocale(),{maximumFractionDigits:2});
   const [editing,setEditing]=useState(null);
   const [actions,setActions]=useState(null);
@@ -26,6 +26,9 @@ export function SetScreen({ex,rows,onRows,onCelebrate,pauseSeconds,onSetDone,uni
   const drag=useRef(null);
   const ignoreClick=useRef(false);
   const [swiped,setSwiped]=useState(null);
+  const navigationTouch=useRef(null);
+  const [navigationPull,setNavigationPull]=useState(0);
+  const navigationDirection=(node,y)=>{const touch=navigationTouch.current;if(!touch)return 0;const delta=y-touch.y;return delta>24&&hasPrevious&&node.scrollTop<=2? -1 : delta< -24&&hasNext&&node.scrollHeight-node.clientHeight-node.scrollTop<=2? 1 : 0;};
   const items=Array.from({length:setCount(rows,ex)},(_,i)=>{const {done,warmup,dropSet,_key,...defaults}=ex.lastValues?.[i]??{};return {reps:plannedReps(ex.reps),...defaults,...rows?.[i],_key:rows?.[i]?._key??`set-${i}`};});
   const update=(i,change)=>onRows(items.map((row,index)=>index===i?{...row,...change}:row));
   const remove=i=>{let end=i+1;if(!items[i]?.dropSet)while(items[end]?.dropSet)end++;onRows([...items.slice(0,i),...items.slice(end)]);setSwiped(null);setActions(null);};
@@ -35,7 +38,8 @@ export function SetScreen({ex,rows,onRows,onCelebrate,pauseSeconds,onSetDone,uni
   return <>
     <div className="backline"><button className="circle" aria-label="Zur Trainingsübersicht" onClick={onBack}><ArrowLeft size={22}/></button><div className="workout-tools"><button className="circle" aria-label="Übungsinfo" onClick={()=>setInfo(true)}><Info size={20}/></button></div></div>
     <header className="screen-title"><h1>{exerciseDisplayName(ex.name,items[0]?.equipment)}</h1><p>{ex.reps} Wdh. · Satzpause {formatTime(pauseSeconds)}{elapsed!=null&&' · '+formatTime(elapsed)}</p></header>
-    <div className="sets">
+    <div className="sets" onTouchStart={event=>{const node=event.currentTarget;navigationTouch.current={y:event.touches[0].clientY,top:node.scrollTop};}} onTouchMove={event=>setNavigationPull(navigationDirection(event.currentTarget,event.touches[0].clientY))} onTouchEnd={event=>{const direction=navigationDirection(event.currentTarget,event.changedTouches[0].clientY);const distance=Math.abs(event.changedTouches[0].clientY-(navigationTouch.current?.y??event.changedTouches[0].clientY));navigationTouch.current=null;setNavigationPull(0);if(direction&&distance>70)onNavigateExercise?.(direction);}} onTouchCancel={()=>{navigationTouch.current=null;setNavigationPull(0);}}>
+      {navigationPull!==0&&<div className="exercise-navigation-cue" aria-hidden="true">{navigationPull>0?'↑':'↓'}</div>}
       {items.map((row,i)=><div className={'swipe-set '+(row.dropSet||items[i+1]?.dropSet?'drop-group '+(row.dropSet?'drop-child'+(items[i+1]?.dropSet?' drop-middle':' drop-tail'):'drop-parent'):'')} key={row._key}>
         {swiped===i&&<button className="swipe-trash" aria-label={`Satz ${i+1} entfernen`} onClick={()=>remove(i)}><Trash2 size={20}/></button>}
         <div className={'setline session-set '+(swiped===i?'swiped':'')} data-extra={row.extraPlates?`+ ${row.extraPlates} ${row.extraPlates===1?'Scheibe':'Scheiben'} · Gewicht unbekannt`:Number(row.extraKg)>0?`+ ${format.format(shown(row.extraKg))} ${unit}`:undefined} onPointerDown={e=>{drag.current={x:e.clientX,y:e.clientY};ignoreClick.current=false;}}

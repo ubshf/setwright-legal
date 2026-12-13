@@ -32,3 +32,7 @@
 .plan-delete-wide{width:100%;min-height:48px;margin-top:3px;color:#ff879b;background:color-mix(in srgb,#9e2940 24%,var(--raised));border:1px solid #e7758855;border-radius:15px;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:700}
 .plan-delete-wide svg{width:18px;height:18px}
 body:has(.training-active .simple-form) .training-backdrop{background:#050a10b8;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+
+/* Prevent iOS Safari from zooming when the workout name receives focus. */
+.plan-settings-name input { font-size:16px !important; }
+.exercise-navigation-cue { position:sticky; top:8px; z-index:4; width:42px; height:42px; margin:0 auto -42px; display:grid; place-items:center; border-radius:50%; background:#1b303a; border:1px solid #91b9c9; color:#e7f8ff; font-size:25px; pointer-events:none; }
