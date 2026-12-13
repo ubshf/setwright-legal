@@ -35,4 +35,33 @@ body:has(.training-active .simple-form) .training-backdrop{background:#050a10b8;
 
 /* Prevent iOS Safari from zooming when the workout name receives focus. */
 .plan-settings-name input { font-size:16px !important; }
-.exercise-navigation-cue { position:sticky; top:8px; z-index:4; width:42px; height:42px; margin:0 auto -42px; display:grid; place-items:center; border-radius:50%; background:#1b303a; border:1px solid #91b9c9; color:#e7f8ff; font-size:25px; pointer-events:none; }
+
+/* Original December 10 exercise swipe layout. */
+.exercise-swipe-surface{touch-action:pan-y;flex-direction:column;flex:1;min-height:0;display:flex;position:relative;overflow:hidden}
+.training-active>.exercise-swipe-surface{flex:1;min-height:0}
+.training-active.has-rest>.exercise-swipe-surface{padding-bottom:calc(92px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom)))}
+.exercise-swipe-surface>.sets{overscroll-behavior:contain;flex:1;min-height:0;overflow-y:auto}
+.exercise-session-header{touch-action:none;flex:none;position:relative}
+.exercise-session-header .screen-title{transition:transform .16s ease-out}
+.exercise-session-header.is-pulling .screen-title{transform:translateY(var(--pull-shift,0px))}
+.exercise-swipe-target{z-index:1;min-width:80px;color:var(--accent);opacity:var(--pull,0);transform:translateY(var(--hint-shift,8px));pointer-events:none;text-align:center;justify-items:center;gap:0;transition:opacity .12s,transform .12s;display:grid;position:absolute;bottom:0;right:8px}
+.exercise-swipe-target strong{text-overflow:ellipsis;white-space:nowrap;max-width:112px;font-size:12px;line-height:1.1;overflow:hidden}
+.exercise-swipe-target svg{transition:transform .12s}
+.exercise-swipe-target[data-ready=true]{opacity:1;transform:translateY(0)}
+.exercise-swipe-target[data-ready=true] svg{filter:drop-shadow(0 0 7px var(--accent))}
+.exercise-swipe-surface{flex-direction:column;flex:1;min-height:0;display:flex;overflow:hidden}
+.exercise-static-header{flex:none}
+.exercise-static-header .backline{margin-bottom:13px}
+.exercise-scroll-content{overscroll-behavior:contain;touch-action:none;scrollbar-width:none;flex:1;min-height:0;overflow-y:auto}
+.exercise-scroll-content::-webkit-scrollbar{display:none}
+.exercise-scroll-moving{will-change:transform;transition:transform .12s ease-out}
+.exercise-scroll-moving.is-pulling{transform:translateY(var(--pull-shift,0px))}
+.exercise-scroll-content .screen-title{margin:0 0 23px}
+.exercise-scroll-content .sets{flex-direction:column;flex:none;min-height:0;display:flex;overflow:visible}
+.exercise-swipe-target.inline-hint{z-index:2;width:min(84%,260px);height:48px;min-height:48px;color:var(--accent);opacity:0;pointer-events:none;text-align:center;flex-direction:column;flex:none;justify-content:center;align-items:center;gap:2px;margin:6px auto 8px;transition:opacity .18s,transform .2s cubic-bezier(.2,.8,.2,1);display:flex;position:relative;inset:auto;transform:translateY(0)}
+.exercise-swipe-target.inline-hint[data-direction=next]{transform:translateY(12px)}
+.exercise-swipe-target.inline-hint[data-direction=previous]{transform:translateY(-12px)}
+.exercise-swipe-target.inline-hint.is-visible{opacity:1;transform:translateY(0)}
+.exercise-swipe-target.inline-hint strong{text-overflow:ellipsis;white-space:nowrap;max-width:100%;font-size:16px;line-height:1.2;overflow:hidden}
+
+.exercise-swipe-target.inline-hint span{font-size:24px;line-height:1}

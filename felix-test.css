@@ -72,18 +72,22 @@
 .sp-request-tabs button+button { border-left:1px solid rgba(191,220,234,.15); }
 .sp-request-tabs button[aria-selected="true"] { color:white; background:rgba(166,219,232,.16); }
 
-/* Restored compact number wheel for sets and additional weight. */
-.bottom-sheet.number-entry-sheet .bottom-content { background:#080d13; color:#f5f7f9; border:1px solid #49515a; border-bottom:0; border-radius:30px 30px 0 0; box-shadow:none; padding:8px 18px calc(18px + env(safe-area-inset-bottom)); gap:8px; max-height:96dvh; }
-.bottom-sheet.number-entry-sheet .bottom-content > header { display:none; }
-.bottom-sheet.number-entry-sheet .grip i { background:#7d858d; width:60px; height:5px; }
-.bottom-sheet.number-entry-sheet .number-wheel { background:transparent!important; border:0!important; box-shadow:none!important; margin:0; grid-template-columns:52px 1fr 52px; }
-.bottom-sheet.number-entry-sheet .number-wheel > button { border:0; background:transparent; box-shadow:none; color:#f5f7f9; }
-.bottom-sheet.number-entry-sheet .reel-wheel .wheel-value { background:transparent; }
-.bottom-sheet.number-entry-sheet .wheel-value small { color:#8d949b; opacity:.34; }
-.bottom-sheet.number-entry-sheet .wheel-value strong { color:#fff; font-size:clamp(43px,11vw,57px); }
-.bottom-sheet.number-entry-sheet .keypad { gap:3px; }
-.bottom-sheet.number-entry-sheet .keypad button { min-height:78px; border:0; background:transparent; box-shadow:none; color:#f5f7f9; font-size:30px; font-weight:400; }
-.bottom-sheet.number-entry-sheet .keypad button:active { background:#ffffff19; border-radius:15px; }
-.bottom-sheet.number-entry-sheet .felix-mode-list.two-tabs { margin:8px 0 0; }
-.bottom-sheet.number-entry-sheet .felix-mode-list.two-tabs .outline { background:#ffffff0b; color:#f5f7f9; box-shadow:none; }
-.bottom-sheet.number-entry-sheet .felix-extra-remove { background:transparent; border:0; box-shadow:none; color:#d5dce1; }
+
+/* Original December 10 number-entry layout. */
+.number-entry-sheet .bottom-content{padding:0 15px calc(13px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom)));background:var(--paper);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--canvas);gap:0;padding-top:16px;position:relative}
+.number-entry-sheet .grip{z-index:2;height:19px;margin:0;position:absolute;top:1px;left:0;right:0}
+.number-entry-sheet .reel-wheel{background:0 0;border:0;grid-template-columns:58px minmax(0,1fr) 58px;min-height:128px}
+.number-entry-sheet .wheel-value{background:0 0;height:128px;padding:0;overflow:hidden}
+.number-entry-sheet .wheel-track{grid-template-rows:32px 64px 32px;grid-auto-rows:unset;align-content:center;transition:transform .1s ease-out;transform:none}
+.number-entry-sheet .wheel-value{background:0 0!important}
+.number-entry-sheet .wheel-value small{opacity:.28;font-size:clamp(23px,6vw,32px);line-height:1.04}
+.number-entry-sheet .wheel-input{box-sizing:border-box;width:100%;height:64px;box-shadow:none;color:var(--ink);font:inherit;font-variant-numeric:tabular-nums;letter-spacing:-.05em;text-align:center;caret-color:var(--ink);background:0 0;border:0;outline:0;padding:0;font-size:clamp(47px,12vw,62px)}
+.number-entry-sheet .wheel-step{width:48px;min-height:48px;box-shadow:none;color:var(--muted);-webkit-backdrop-filter:none;backdrop-filter:none;background:0 0;border:0;place-items:center;padding:0;display:grid}
+.number-entry-sheet .wheel-step:active{color:var(--ink);transform:scale(.94)}
+.number-entry-sheet .wheel-step:focus-visible,.number-entry-sheet .wheel-value:focus-visible{box-shadow:none!important;outline:none!important}
+.number-entry-sheet .keypad{gap:3px}
+.number-entry-sheet .keypad button{touch-action:manipulation;background:0 0;border:0;border-radius:12px;min-height:62px;padding:0;font-size:25px}
+.number-entry-sheet .keypad button:active,.number-entry-sheet .keypad button[data-pulsed=true]{background:var(--raised)}
+
+.number-entry-sheet .bottom-content > header{display:none}
+.number-entry-sheet .number-wheel > button:focus-visible{outline:none!important;box-shadow:none!important}
