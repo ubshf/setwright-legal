@@ -31,7 +31,7 @@ export function BottomSheet({title, onClose, children, tall = false, className =
 export function ChoiceSheet({title,options,value,onSave,onClose}){
   return <BottomSheet title={title} onClose={onClose}><div className="stat-options">{options.map(([id,label])=><button key={id} type="button" aria-pressed={id===value} onClick={()=>onSave(id)}>{label}{id===value&&<Check size={18}/>}</button>)}</div></BottomSheet>;
 }
-export function NumberSheet({title,value,unit,step=1,max=1800,decimal=false,clear=false,wheelOnly=false,directInput=false,replaceOnFirstInput=false,onSave,onClose}){
+export function NumberSheet({title,value,unit,step=1,max=1800,decimal=false,clear=false,wheelOnly=false,numberInput=false,replaceOnFirstInput=false,className='',tabs=null,activeTab=null,onTab,getTabValue,onRemove,autoSave=false,onChange,onSave,onClose}){
   const locale=currentLocale();
   const format=new Intl.NumberFormat(locale,{maximumFractionDigits:2});
   const decimalMark=locale==='en-US'?'.':',';
@@ -41,7 +41,7 @@ export function NumberSheet({title,value,unit,step=1,max=1800,decimal=false,clea
   const [reelOffset,setReelOffset]=useState(0);
   const [pressed,setPressed]=useState(null);
   useEffect(()=>{if(!pressed)return;const timeout=setTimeout(()=>setPressed(null),155);return()=>clearTimeout(timeout);},[pressed]);
-  const set=value=>{setDraft(value);setReplace(false);};
+  const set=value=>{setDraft(value);setReplace(false);onChange?.(value);};
   const move=(delta,base=Number(draft)||0)=>set(String(Number(Math.min(max,Math.max(0,base+delta*step)).toFixed(2))));
   const type=key=>{
     if(key==='⌫'){set(replace?'':draft.slice(0,-1));return;}
@@ -51,19 +51,22 @@ export function NumberSheet({title,value,unit,step=1,max=1800,decimal=false,clea
     const next=key===','?(current||'0')+'.':(current==='0'?'':current)+key;
     if(Number(next)<=max)set(next);
   };
-  return <BottomSheet title={title} onClose={onClose}>
-    {directInput?<label className="number-entry"><span>{title}{unit?` (${unit})`:''}</span><input aria-label={title} autoFocus inputMode={decimal?'decimal':'numeric'} type="text" value={draft.replace('.',decimalMark)} onFocus={event=>{if(replaceOnFirstInput)event.currentTarget.select();}} onChange={event=>{let next=event.target.value.replace(',','.');next=decimal?next.replace(/[^\d.]/g,'').replace(/(\..*)\./g,'$1'):next.replace(/\D/g,'');if(next===''||Number(next)<=max){setDraft(next);setReplace(false);}}}/></label>:<><div className={'number-wheel'+(wheelOnly?' reel-wheel':'')}><button className="quiet" aria-label="Wert verringern" onClick={()=>move(-1)}><Minus size={21}/></button>
-      <div className="wheel-value" role="spinbutton" tabIndex={0} aria-label={title} aria-valuemin={0} aria-valuemax={max} aria-valuenow={Number(draft)||0}
-        onKeyDown={e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();move(e.key==='ArrowUp'?1:-1);}else if(/^[0-9]$/.test(e.key))type(e.key);else if(e.key==='Backspace')type('⌫');else if(e.key===','||e.key==='.')type(decimalMark);}}
+  const commit=()=>onSave?.(draft===''&&clear?'':Math.min(max,Math.max(0,Number(draft)||0)));
+  return <BottomSheet title={title} onClose={onClose} className={className}>
+    {tabs&&<div className="felix-mode-list two-tabs">{tabs.map(([mode,label])=><button key={mode} type="button" className="outline" aria-pressed={mode===activeTab} onClick={()=>{const next=getTabValue?.(mode);setDraft(next==null||next===''?'':String(next));setReplace(replaceOnFirstInput);onTab?.(mode);}}>{label}</button>)}</div>}
+    <div className={'number-wheel'+(wheelOnly?' reel-wheel':'')}><button className={'quiet'+(numberInput?' wheel-step':'')} aria-label="Wert verringern" onClick={()=>move(-1)}><Minus size={21}/></button>
+      <div className="wheel-value" role={numberInput?undefined:'spinbutton'} tabIndex={numberInput?-1:0} aria-label={numberInput?undefined:title} aria-valuemin={numberInput?undefined:0} aria-valuemax={numberInput?undefined:max} aria-valuenow={numberInput?undefined:Number(draft)||0}
+        onKeyDown={numberInput?undefined:e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();move(e.key==='ArrowUp'?1:-1);}else if(/^[0-9]$/.test(e.key))type(e.key);else if(e.key==='Backspace')type('⌫');else if(e.key===','||e.key==='.')type(decimalMark);}}
         onWheel={e=>move(e.deltaY>0?1:-1)}
-        onPointerDown={e=>{gesture.current={y:e.clientY,base:Number(draft)||0};e.currentTarget.setPointerCapture(e.pointerId);}}
+        onPointerDown={e=>{if(numberInput)return;gesture.current={y:e.clientY,base:Number(draft)||0};e.currentTarget.setPointerCapture(e.pointerId);}}
         onPointerMove={e=>{if(gesture.current){const travel=gesture.current.y-e.clientY;const stride=wheelOnly?42:21;const offset=Math.round(travel/stride);if(wheelOnly)setReelOffset(offset*stride-travel);if(offset||gesture.current.moved){gesture.current.moved=true;move(offset,gesture.current.base);}}}}
         onPointerUp={()=>{gesture.current=null;setReelOffset(0);}} onPointerCancel={()=>{gesture.current=null;setReelOffset(0);}}>
         <div className="wheel-track" style={{transform:reelOffset?`translateY(${reelOffset}px)`:undefined}}>
-        <small aria-hidden="true">{format.format(Math.max(0,(Number(draft)||0)-step))}</small><strong>{draft===''?'–':draft.replace('.',decimalMark)}{unit&&<span> {unit}</span>}</strong><small aria-hidden="true">{format.format(Math.min(max,(Number(draft)||0)+step))}</small></div>
-      </div><button className="quiet" aria-label="Wert erhöhen" onClick={()=>move(1)}><Plus size={21}/></button></div>
-    <div className="keypad">{['1','2','3','4','5','6','7','8','9',decimalMark,'0','⌫'].map(key=><button key={key} type="button" disabled={!decimal&&key===decimalMark} aria-label={key==='⌫'?(locale==='en-US'?'Delete digit':'Ziffer löschen'):key} data-pulsed={pressed?.key===key} onClick={()=>{type(key);setPressed({key});}}>{key}</button>)}</div></>}
-    <button className="primary full" type="button" onClick={()=>onSave(draft===''&&clear?'':Math.min(max,Math.max(0,Number(draft)||0)))}>Übernehmen</button>
+        <small aria-hidden="true">{format.format(Math.max(0,(Number(draft)||0)-step))}</small>{numberInput?<input className="wheel-input" inputMode="none" aria-label={title} value={draft.replace('.',decimalMark)} onPointerDown={event=>event.stopPropagation()} onClick={event=>event.stopPropagation()} onFocus={event=>{if(replaceOnFirstInput)event.currentTarget.select();}} onChange={event=>{let next=event.target.value.replace(',','.');if(next===''||(/^\d*\.?\d*$/.test(next)&&Number(next)<=max)){setDraft(next);setReplace(false);onChange?.(next);}}}/>:<strong>{draft===''?'–':draft.replace('.',decimalMark)}{unit&&<span> {unit}</span>}</strong>}<small aria-hidden="true">{format.format(Math.min(max,(Number(draft)||0)+step))}</small></div>
+      </div><button className={'quiet'+(numberInput?' wheel-step':'')} aria-label="Wert erhöhen" onClick={()=>move(1)}><Plus size={21}/></button></div>
+    <div className="keypad">{['1','2','3','4','5','6','7','8','9',decimalMark,'0','⌫'].map(key=><button key={key} type="button" disabled={!decimal&&key===decimalMark} aria-label={key==='⌫'?(locale==='en-US'?'Delete digit':'Ziffer löschen'):key} data-pulsed={pressed?.key===key} onClick={()=>{type(key);setPressed({key});}}>{key}</button>)}</div>
+    {!autoSave&&<button className="primary full" type="button" onClick={commit}>Übernehmen</button>}
+    {onRemove&&<button className="quiet full felix-extra-remove" type="button" onClick={onRemove}>Zusatzgewicht entfernen</button>}
   </BottomSheet>;
 }
 
