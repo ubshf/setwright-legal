@@ -129,6 +129,9 @@
 .danger {border:0;border-radius:12px;min-height:44px;background:#a9243c;color:white;font-weight:700;padding:8px 12px;}
 .delete-plan {color:#ff8297;}
 .number-wheel {display:grid;grid-template-columns:52px 1fr 52px;align-items:center;background:var(--canvas);border-radius:14px;}
+.number-entry {display:grid;gap:8px;margin:6px 0 16px;color:var(--muted);font-size:14px;}
+.number-entry input {width:100%;min-height:68px;border:1px solid var(--line);border-radius:14px;background:var(--canvas);color:var(--ink);font-size:32px;font-weight:600;line-height:1;font-family:inherit;text-align:center;padding:12px;outline:none;}
+.number-entry input:focus {border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 25%,transparent);}
 .wheel-value {display:grid;justify-items:center;gap:5px;touch-action:none;user-select:none;cursor:ns-resize;padding:8px 0;}
 .wheel-value strong {font-variant-numeric:tabular-nums;font-size:clamp(34px,10vw,50px);line-height:1;}
 .wheel-value strong span,.wheel-value small {font-size:13px;color:var(--muted);}
