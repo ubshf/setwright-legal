@@ -93,4 +93,4 @@
 .number-entry-sheet .number-wheel > button:focus-visible{outline:none!important;box-shadow:none!important}
 
 /* Original finish hold indicator with the requested 1.5 second duration. */
-.finish-hold.holding .finish-fill,.finish-hold.holding .finish-label-inverse { transition-duration:1.5s; }
+.finish-hold.holding .finish-fill,.finish-hold.holding .finish-label-inverse { transition-duration:.5s; }
