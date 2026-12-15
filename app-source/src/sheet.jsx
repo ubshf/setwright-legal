@@ -50,7 +50,7 @@ export function NumberSheet({title,value,unit,step=1,max=1800,decimal=false,clea
     const current=replace?'':draft;
     if((key===','||key==='.')&&(!decimal||current.includes('.')))return;
     if(current.length>=8)return;
-    const next=key===','?(current||'0')+'.':(current==='0'?'':current)+key;
+    const next=key===','||key==='.'?(current||'0')+'.':(current==='0'?'':current)+key;
     if(Number(next)<=max)set(next);
   };
   const sheetClass=compact||autoSave?'number-entry-sheet':'';
