@@ -171,9 +171,9 @@ function App() {
     const timestamp=Date.now();setNow(timestamp);
     setData(current=>({...current,clocks:{...current.clocks,[active]:current.clocks?.[active]??{startedAt:timestamp}}}));
   };
-  const setRest=seconds=>{
+  const setRest=(seconds,nextFromId)=>{
     const timestamp=Date.now();setNow(timestamp);
-    setData(current=>({...current,clocks:{...current.clocks,[active]:{startedAt:current.clocks?.[active]?.startedAt??timestamp,restUntil:seconds?timestamp+seconds*1000:null,restPaused:0,restDuration:seconds}}}));
+    setData(current=>({...current,clocks:{...current.clocks,[active]:{startedAt:current.clocks?.[active]?.startedAt??timestamp,restUntil:seconds?timestamp+seconds*1000:null,restPaused:0,restDuration:seconds,lastExerciseId:nextFromId}}}));
   };
   const clearRest=()=>setData(current=>({...current,clocks:{...current.clocks,[active]:{...current.clocks[active],restUntil:null,restPaused:0}}}));
   const pauseRest=()=>setData(current=>{const c=current.clocks[active];return {...current,clocks:{...current.clocks,[active]:{...c,restPaused:Math.max(0,Math.ceil((c.restUntil-Date.now())/1000)),restUntil:null}}};});
@@ -204,13 +204,13 @@ function App() {
   const showExercise=id=>setExercise(id);
   const completeSet=(item,rows,index)=>{
     primeTimerAudio(prefs.restSound);
-    if(index!=null&&rows[index+1]?.dropSet){setRest(0);return;}
+    if(index!=null&&rows[index+1]?.dropSet){setRest(0,item.id);return;}
     const group=linkedExercises(plan.exercises,item.id);
     if(group.length<2||index!=null&&rows[index]?.warmup){
-      setRest(restSeconds(item,prefs.restSeconds));return;
+      setRest(restSeconds(item,prefs.restSeconds),item.id);return;
     }
     const result=afterSupersetSet(group,item,session,rows,index);
-    setRest(result.rest?Math.max(...group.map(ex=>restSeconds(ex,prefs.restSeconds))):0);
+    setRest(result.rest?Math.max(...group.map(ex=>restSeconds(ex,prefs.restSeconds))):0,result.next?.id??item.id);
     if(result.next)showExercise(result.next.id);
   };
   const updateRows = (id, rows) => {
@@ -254,7 +254,10 @@ function App() {
     setData(current=>{const clocks={...current.clocks},sessions={...current.sessions};delete clocks[active];delete sessions[active];return {...current,clocks,sessions,plans:current.plans.filter(item=>item.id!==active)};});
     setRemovePlan(false);go('Dashboard');
   };
-  const nextExercise=plan?.exercises.find(item=>!item.optional&&!isDone(session[item.id],item))??plan?.exercises.find(item=>!isDone(session[item.id],item));
+  const lastExerciseIndex=plan?.exercises.findIndex(item=>item.id===clock?.lastExerciseId)??-1;
+  const nextExercise=lastExerciseIndex>=0
+    ?plan.exercises.slice(lastExerciseIndex).find(item=>!isDone(session[item.id],item))
+    :plan?.exercises.find(item=>!item.optional&&!isDone(session[item.id],item))??plan?.exercises.find(item=>!isDone(session[item.id],item));
   const runningPlanId=Object.entries(data.clocks??{}).find(([id,entry])=>id!==active&&entry?.startedAt)?.[0];
   const activeWorkout=!!clock?.startedAt;
   const exerciseTemplates=data.exerciseOrderTemplates??[];
