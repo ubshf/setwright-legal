@@ -37,8 +37,17 @@ const animationTemplates=[
 ];
 const storageKey = new URLSearchParams(location.search).get('test')==='erststart'?'satzwerk-erststart':'satzwerk-v2';
 const initial = { plans: [], active: null, sessions: {}, history: [] };
+const profileKey=name=>String(name||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase();
+const applyExerciseProfiles=data=>{
+  const defaults=data.exerciseDefaults??{};
+  if(!Object.keys(defaults).length)return data;
+  return {...data,plans:(data.plans??[]).map(plan=>({...plan,exercises:plan.exercises.map(ex=>{
+    const profile=defaults[profileKey(ex.name)];
+    return profile?{...ex,sets:profile.sets??ex.sets,reps:profile.reps??ex.reps,rest:profile.rest??ex.rest,restSeconds:profile.restSeconds??ex.restSeconds,lastValues:profile.lastValues??ex.lastValues}:ex;
+  })}))};
+};
 const readData = () => {
-  try { return JSON.parse(localStorage.getItem(storageKey)) ?? initial; }
+  try { return applyExerciseProfiles(JSON.parse(localStorage.getItem(storageKey)) ?? initial); }
   catch { return initial; }
 };
 function RestBar({remaining,duration,until,paused,onToggle,onSkip,onReduce,next,label,actionLabel,dashboard=false,sound='boxing'}){
@@ -71,7 +80,7 @@ function RestBar({remaining,duration,until,paused,onToggle,onSkip,onReduce,next,
 }
 function App() {
   const [data, setData] = useState(readData);
-  const account=useAccount(data,setData);
+  const account=useAccount(data,snapshot=>setData(applyExerciseProfiles(snapshot)));
   const [profileOpen,setProfileOpen]=useState(accountDeletionRequested || window.__setwrightOAuthReturn === true);
   const [page, setPage] = useState('Dashboard');
   const [active, setActive] = useState(()=>Object.entries(readData().clocks??{}).find(([,clock])=>clock?.startedAt)?.[0]??null);
@@ -209,9 +218,11 @@ function App() {
     const lastValues=rows.map(row=>{const {done,warmup,dropSet,_key,...values}=row??{};return values;});
     setData(current => {
       const exercise=current.plans.find(plan=>plan.id===active)?.exercises.find(item=>item.id===id);
+      const key=exerciseKey(exercise?.name);
+      const sets=Math.max(1,rows.length);
       const defaults={...(current.exerciseDefaults??{})};
-      if(exercise){const key=String(exercise.name||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase();defaults[key]={...(defaults[key]??{}),sets:exercise.sets,reps:exercise.reps,rest:exercise.rest,restSeconds:exercise.restSeconds,lastValues};}
-      return {...current,exerciseDefaults:defaults,plans:current.plans.map(plan=>plan.id!==active?plan:{...plan,exercises:plan.exercises.map(ex=>ex.id!==id?ex:{...ex,lastValues})}),sessions:{...current.sessions,[active]:{...current.sessions[active],[id]:rows}}};
+      if(exercise)defaults[key]={...(defaults[key]??{}),sets,reps:exercise.reps,rest:exercise.rest,restSeconds:exercise.restSeconds,lastValues};
+      return {...current,exerciseDefaults:defaults,plans:current.plans.map(plan=>({...plan,exercises:plan.exercises.map(ex=>exercise&&exerciseKey(ex.name)===key?{...ex,sets,lastValues}:ex)})),sessions:{...current.sessions,[active]:{...current.sessions[active],[id]:rows}}};
     });
   };
   const clearSession=()=>{
@@ -247,10 +258,15 @@ function App() {
   const runningPlanId=Object.entries(data.clocks??{}).find(([id,entry])=>id!==active&&entry?.startedAt)?.[0];
   const activeWorkout=!!clock?.startedAt;
   const exerciseTemplates=data.exerciseOrderTemplates??[];
-  const exerciseKey=name=>String(name||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase();
+  const exerciseKey=profileKey;
   const exerciseDefaults=data.exerciseDefaults??{};
+  const exerciseProfileFor=name=>{
+    const key=exerciseKey(name);
+    const previous=data.plans.flatMap(plan=>plan.exercises).find(item=>exerciseKey(item.name)===key&&item.lastValues?.length);
+    return {...(previous?{sets:previous.sets,reps:previous.reps,rest:previous.rest,restSeconds:previous.restSeconds,lastValues:previous.lastValues}:{}),...(exerciseDefaults[key]??{})};
+  };
   const withExerciseDefaults=item=>{
-    const defaults=exerciseDefaults[exerciseKey(item.name)]??{};
+    const defaults=exerciseProfileFor(item.name);
     const fresh=newExercise();
     return {...fresh,...item,...defaults,id:item.id||fresh.id,sets:defaults.sets??item.sets??fresh.sets,reps:defaults.reps??item.reps,rest:defaults.rest??item.rest,restSeconds:defaults.restSeconds??item.restSeconds,lastValues:defaults.lastValues??item.lastValues};
   };
@@ -268,9 +284,9 @@ function App() {
       let index=remaining.findIndex(item=>item.id===entry.id);
       if(index<0)index=remaining.findIndex(item=>exerciseKey(item.name)===exerciseKey(entry.name));
       const current=index>=0?remaining.splice(index,1)[0]:null;
-      const defaults=exerciseDefaults[exerciseKey(entry.name)]??{};
+      const defaults=exerciseProfileFor(entry.name);
       const fresh=newExercise();
-      const item={...fresh,...defaults,...current,...entry,id:current?.id||entry.id||fresh.id,sets:current?.sets??defaults.sets??fresh.sets,lastValues:current?.lastValues??defaults.lastValues};
+      const item={...fresh,...defaults,...current,...entry,id:current?.id||entry.id||fresh.id,sets:defaults.sets??current?.sets??fresh.sets,reps:defaults.reps??current?.reps??entry.reps,lastValues:defaults.lastValues??current?.lastValues};
       idMap.set(entry.id,item.id);
       ordered.push(item);
     }
@@ -282,7 +298,7 @@ function App() {
   const save = updated => {
     setData(current => {
       const nextDefaults={...(current.exerciseDefaults??{})};
-      for(const item of updated.exercises??[]){const key=exerciseKey(item.name);if(key)nextDefaults[key]={...(nextDefaults[key]??{}),sets:item.sets,reps:item.reps,rest:item.rest,restSeconds:item.restSeconds,lastValues:item.lastValues};}
+      for(const item of updated.exercises??[]){const key=exerciseKey(item.name);if(key)nextDefaults[key]={...(nextDefaults[key]??{}),sets:item.sets,reps:item.reps,rest:item.rest,restSeconds:item.restSeconds,lastValues:item.lastValues??nextDefaults[key]?.lastValues};}
       return {...current,exerciseDefaults:nextDefaults,plans:current.plans.some(item=>item.id===updated.id)?current.plans.map(item=>item.id===updated.id?updated:item):[...current.plans,updated]};
     });
     setDraft(null);
@@ -293,7 +309,7 @@ function App() {
     <main className={'app-main'+(page==='Training'?' training-active'+(activeWorkout&&!draft?' has-rest':''):'')+(page==='Dashboard'&&active&&(clock?.restUntil||clock?.restPaused)?' dashboard-rest-active':'')} style={page==='Training'?{top:sheetClosing?'100dvh':`min(100dvh, calc(${sheetAnchor || 120}px + ${sheetDrag}px))`}:undefined}>
       {page==='Training'&&<div className="training-grip" aria-label="Trainingsfenster ziehen" onPointerDown={event=>{sheetGesture.current=event.clientY;event.currentTarget.setPointerCapture(event.pointerId);}} onPointerMove={event=>{if(sheetGesture.current!==null)setSheetDrag(Math.max(0,event.clientY-sheetGesture.current));}} onPointerUp={event=>{const delta=event.clientY-(sheetGesture.current??event.clientY);sheetGesture.current=null;setSheetDrag(0);if(delta>65)closeWorkout();}} onPointerCancel={()=>{sheetGesture.current=null;setSheetDrag(0);}}><i/></div>}
       {page === 'Dashboard' && <><Dashboard data={data} onWidgets={widgets=>setData(current=>({...current,widgets}))} onPlan={open} onEditPlan={item=>{open(item.id);setPlanSettings({name:item.name,day:item.day||''});}} onTransfer={()=>setTransfer(true)} onNew={()=>setWizard(true)} onPlans={plans=>setData(current=>({...current,plans}))} profileAvatar={account.user||!accountClient?data.profile:undefined} onProfile={()=>setProfileOpen(true)} onOrder={dashboardOrder=>setData(current=>({...current,dashboardOrder}))} onCalendar={()=>go('Kalender')} onStats={()=>go('Statistik')} onDeleteSession={id=>setData(current=>({...current,history:current.history.filter(item=>item.id!==id)}))} reveal={reveal} saved={finished} activePlanId={data.clocks?.[active]?.startedAt?active:null}/>{active&&(data.clocks[active]?.restUntil||data.clocks[active]?.restPaused)&&<RestBar dashboard sound={prefs.restSound} remaining={Math.max(0,data.clocks[active].restPaused||Math.ceil((data.clocks[active].restUntil-now)/1000))} duration={data.clocks[active].restDuration} until={data.clocks[active].restUntil} paused={!!data.clocks[active].restPaused} onToggle={data.clocks[active].restPaused?resumeRest:pauseRest} onReduce={reduceRest} onSkip={()=>open(active)} next="Training öffnen" actionLabel="Training öffnen" label={data.plans.find(item=>item.id===active)?.name}/>}</>}
-      {page === 'Training' && (plan || draft) && <>{library&&(draft||plan)?<ExerciseLibrary inline singleSelect={Boolean(replaceExerciseId)} existing={(draft??plan).exercises.filter(item=>item.id!==replaceExerciseId)} custom={data.customExercises??[]} onCreate={item=>setData(current=>({...current,customExercises:[...(current.customExercises??[]).filter(ex=>ex.name.toLowerCase()!==item.name.toLowerCase()),item]}))} onAdd={items=>{const replacements=items.map(withExerciseDefaults);const update=owner=>({...owner,exercises:replaceExerciseId&&replacements[0]?owner.exercises.map(ex=>ex.id===replaceExerciseId?{...replacements[0],supersetNext:ex.supersetNext}:ex.supersetNext===replaceExerciseId?{...ex,supersetNext:replacements[0].id}:ex):[...owner.exercises,...replacements]});if(draft)setDraft(update(draft));else setData(current=>({...current,plans:current.plans.map(item=>item.id===active?update(item):item)}));setReplaceExerciseId(null);setLibrary(false);}} onClose={()=>{setLibrary(false);setReplaceExerciseId(null);}}/>:editExercise&&(draft||plan)?<ExerciseEdit inline globalRest={prefs.restSeconds} exercise={editExercise} onClose={()=>setEditExercise(null)} onSave={item=>{const update=owner=>({...owner,exercises:owner.exercises.map(ex=>ex.id===item.id?item:ex)});if(draft)setDraft(update(draft));else setData(current=>({...current,exerciseDefaults:{...(current.exerciseDefaults??{}),[exerciseKey(item.name)]:{sets:item.sets,reps:item.reps,rest:item.rest,restSeconds:item.restSeconds,lastValues:item.lastValues}},plans:current.plans.map(value=>value.id===active?update(value):value)}));setEditExercise(null);}} onRemove={()=>{const update=owner=>({...owner,exercises:owner.exercises.filter(ex=>ex.id!==editExercise.id)});if(draft)setDraft(update(draft));else setData(current=>({...current,plans:current.plans.map(value=>value.id===active?update(value):value)}));setEditExercise(null);}}/>:exercise?<SetScreen key={ex.id} ex={ex} rows={session[ex.id]} onRows={rows=>updateRows(ex.id,rows)} onCelebrate={fire} pauseSeconds={restSeconds(ex,prefs.restSeconds)} onSetDone={(rows,index)=>completeSet(ex,rows,index)} unit={prefs.unit} elapsed={activeWorkout?workoutTime:null} onBack={()=>showExercise(null)} onNavigateExercise={id=>showExercise(id)} exerciseList={plan.exercises} onFinish={finish} onProgress={()=>{go('Statistik');setProgressExercise(ex.name);}}/>:<>
+      {page === 'Training' && (plan || draft) && <>{library&&(draft||plan)?<ExerciseLibrary inline singleSelect={Boolean(replaceExerciseId)} existing={(draft??plan).exercises.filter(item=>item.id!==replaceExerciseId)} custom={data.customExercises??[]} onCreate={item=>setData(current=>({...current,customExercises:[...(current.customExercises??[]).filter(ex=>ex.name.toLowerCase()!==item.name.toLowerCase()),item]}))} onAdd={items=>{const replacements=items.map(withExerciseDefaults);const update=owner=>({...owner,exercises:replaceExerciseId&&replacements[0]?owner.exercises.map(ex=>ex.id===replaceExerciseId?{...replacements[0],supersetNext:ex.supersetNext}:ex.supersetNext===replaceExerciseId?{...ex,supersetNext:replacements[0].id}:ex):[...owner.exercises,...replacements]});if(draft)setDraft(update(draft));else setData(current=>({...current,plans:current.plans.map(item=>item.id===active?update(item):item)}));setReplaceExerciseId(null);setLibrary(false);}} onClose={()=>{setLibrary(false);setReplaceExerciseId(null);}}/>:editExercise&&(draft||plan)?<ExerciseEdit inline globalRest={prefs.restSeconds} exercise={editExercise} onClose={()=>setEditExercise(null)} onSave={item=>{const update=owner=>({...owner,exercises:owner.exercises.map(ex=>ex.id===item.id?item:ex)});if(draft)setDraft(update(draft));else setData(current=>{const key=exerciseKey(item.name),previous=current.exerciseDefaults?.[key]??{},shared={sets:item.sets,reps:item.reps,rest:item.rest,restSeconds:item.restSeconds,lastValues:previous.lastValues??item.lastValues};return {...current,exerciseDefaults:{...(current.exerciseDefaults??{}),[key]:{...previous,...shared}},plans:current.plans.map(value=>({...value,exercises:(value.id===active?update(value):value).exercises.map(ex=>exerciseKey(ex.name)===key?{...ex,...shared}:ex)}))};});setEditExercise(null);}} onRemove={()=>{const update=owner=>({...owner,exercises:owner.exercises.filter(ex=>ex.id!==editExercise.id)});if(draft)setDraft(update(draft));else setData(current=>({...current,plans:current.plans.map(value=>value.id===active?update(value):value)}));setEditExercise(null);}}/>:exercise?<SetScreen key={ex.id} ex={ex} rows={session[ex.id]} onRows={rows=>updateRows(ex.id,rows)} onCelebrate={fire} pauseSeconds={restSeconds(ex,prefs.restSeconds)} onSetDone={(rows,index)=>completeSet(ex,rows,index)} unit={prefs.unit} elapsed={activeWorkout?workoutTime:null} onBack={()=>showExercise(null)} onNavigateExercise={id=>showExercise(id)} exerciseList={plan.exercises} onFinish={finish} onProgress={()=>{go('Statistik');setProgressExercise(ex.name);}}/>:<>
         <div className="backline"><button className="circle" aria-label={draft?'Bearbeitung abbrechen':'Training einklappen'} onClick={() => draft&&plan?setDraft(null):draft?go('Dashboard'):closeWorkout()}>{draft?<ArrowLeft size={22}/>:<ArrowDown size={21}/>}</button>
         {draft?<div className="workout-tools">{plan&&<button className="circle delete-plan" aria-label="Trainingstag löschen" title="Trainingstag löschen" onClick={()=>setRemovePlan(true)}><Trash2 size={19}/></button>}<button className="primary" disabled={!draft.name.trim()||!draft.exercises.length} onClick={()=>save({...draft,name:draft.name.trim()})}>Fertig</button></div>:<div className="workout-tools"><button className="circle" aria-label="Plan bearbeiten" title="Plan bearbeiten" onClick={()=>setPlanSettings({name:plan.name,day:plan.day||''})}><Pencil size={19}/></button>{!activeWorkout&&<button className="circle" aria-label="Trainingsvorlagen" title="Trainingsvorlagen" onClick={()=>{setWorkoutTemplateName(plan.name);setWorkoutTemplateOpen(true);}}><Layers size={19}/></button>}{activeWorkout&&<button className="circle discard-session" aria-label="Einheit verwerfen" onClick={()=>setConfirmFinish('discard')}><X size={19}/></button>}<button className={activeWorkout?'outline finish-hold'+(finishHolding?' holding':''):'primary'} aria-label={activeWorkout?'Fertig':undefined} onClick={activeWorkout?undefined:startWorkout} onContextMenu={activeWorkout?event=>event.preventDefault():undefined} onPointerDown={activeWorkout?event=>{if(event.pointerType==='mouse'&&event.button!==0)return;event.currentTarget.setPointerCapture(event.pointerId);stopFinishHold();setFinishHolding(true);const button=event.currentTarget;finishHoldTimer.current=setTimeout(()=>{finishHoldTimer.current=null;setFinishHolding(false);finish(button);},500);}:undefined} onPointerUp={activeWorkout?stopFinishHold:undefined} onPointerCancel={activeWorkout?stopFinishHold:undefined} onKeyDown={activeWorkout?event=>{if((event.key==='Enter'||event.key===' ')&&!event.repeat){event.preventDefault();stopFinishHold();setFinishHolding(true);const button=event.currentTarget;finishHoldTimer.current=setTimeout(()=>{finishHoldTimer.current=null;setFinishHolding(false);finish(button);},500);}}:undefined} onKeyUp={activeWorkout?stopFinishHold:undefined}>{activeWorkout?<><span className="finish-fill"/><span className="finish-label">Fertig</span><span className="finish-label-inverse">Fertig</span></>:runningPlanId?'Laufendes Training öffnen':'Start'}</button></div>}</div>
         <header className="screen-title">{draft?<div className="simple-form"><h1>{draft.name||'Neuer Trainingstag'}</h1><label>Name des Trainingstags<input value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})} placeholder="z. B. Arme"/></label><button className="pref-row flat-setting" onClick={()=>setSelection('weekday')}>Wochentag <strong>{draft.day||'Flexibel'} <ChevronRight size={16}/></strong></button></div>:<><h1>{activeWorkout?<time>{formatTime(workoutTime)}</time>:plan.name}</h1><p>{activeWorkout&&plan.name+' · '}{completed} / {required.length} Pflichtübungen</p></>}</header>
