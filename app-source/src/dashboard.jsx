@@ -107,7 +107,7 @@ function WidgetPreview({type}) {
   return <span className="preview-number" aria-hidden="true">{value}<small>{unit}</small></span>;
 }
 
-export function Dashboard({data,onWidgets,onPlan,onEditPlan,onPlans,onNew,onTransfer,onOrder,profileAvatar,onProfile,onCalendar,onStats,reveal,saved,activePlanId}) {
+export function Dashboard({data,onWidgets,onPlan,onEditPlan,onPlans,onNew,onTransfer,onOrder,profileAvatar,onProfile,onCalendar,onStats,onDeleteSession,reveal,saved,activePlanId}) {
   const dateLabel = new Intl.DateTimeFormat(currentLocale(),{dateStyle:'medium'});
   const plans=data.plans;
   const widgets=data.widgets ?? [];
@@ -158,7 +158,7 @@ export function Dashboard({data,onWidgets,onPlan,onEditPlan,onPlans,onNew,onTran
     return {id:item.dataset.item,edge:y<rect.top+rect.height/2?'before':'after'};
   };
   const startDrag=(event,id,kind='widget')=>{
-    if(!onOrder||event.button!==0||event.target.closest('.widget-edit-link'))return;
+    if(!onOrder||event.button!==0||event.target.closest('button'))return;
     suppressClick.current=false;
     const gesture={id,kind,x:event.clientX,y:event.clientY,ready:false};
     gesture.timer=setTimeout(()=>{gesture.ready=true;suppressClick.current=true;setDragging(id);navigator.vibrate?.(18);},300);
@@ -201,7 +201,7 @@ export function Dashboard({data,onWidgets,onPlan,onEditPlan,onPlans,onNew,onTran
     week:()=> <><strong className="metric-number">{thisWeek.length}</strong><button className="text-button" onClick={onCalendar}>Kalender</button></>,
     work:()=> <><strong className="metric-number">{work}</strong><button className="text-button" onClick={onStats}>Statistik</button></>,
     last:()=> <><strong className="metric-name">{data.history[0]?.name||'–'}</strong><p>{data.history[0]?dateLabel.format(new Date(data.history[0].at)):'Kein Eintrag'}</p></>,
-    calendar:()=> <CalendarView compact history={data.history} plans={data.plans} onPlan={onPlan}/>,
+    calendar:()=> <CalendarView compact history={data.history} plans={data.plans} onPlan={onPlan} onDeleteSession={onDeleteSession}/>,
   };
   return <>
     <header className="screen-title title-actions dashboard-title"><h1>Dein Training</h1><div className="workout-tools"><button className="circle" aria-label="Hinzufügen" onClick={()=>setAddMenu(true)}><Plus size={23}/></button>{onProfile&&<button className="circle profile-trigger" aria-label="Profil" onClick={onProfile}><Avatar profile={profileAvatar}/></button>}</div></header>

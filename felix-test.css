@@ -94,3 +94,5 @@
 
 /* Original finish hold indicator with the requested 1.5 second duration. */
 .finish-hold.holding .finish-fill,.finish-hold.holding .finish-label-inverse { transition-duration:.5s; }
+.calendar-session-exercise{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);}
+.calendar-session-exercise span{color:var(--muted);white-space:nowrap;}

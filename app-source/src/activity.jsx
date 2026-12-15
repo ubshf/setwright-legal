@@ -17,13 +17,15 @@ const monthCells = month => {
   return Array.from({length:Math.ceil((offset+length)/7)*7},(_,i) => new Date(month.getFullYear(),month.getMonth(),i-offset+1));
 };
 
-export function CalendarView({history, plans, onPlan, onSession, unit='kg', compact=false}) {
+export function CalendarView({history, plans, onPlan, onDeleteSession, unit='kg', compact=false}) {
   const locale=currentLocale();
   const monthTitle = new Intl.DateTimeFormat(locale, { month:'long',year:'numeric' });
   const longDate = new Intl.DateTimeFormat(locale, { dateStyle:'full' });
   const weekdays=weekdaysFor(locale);
   const [offset,setOffset] = useState(0);
   const [selected,setSelected] = useState(new Date());
+  const [selectedSession,setSelectedSession] = useState(null);
+  const [confirmDelete,setConfirmDelete] = useState(false);
   const month = monthAt(offset);
   const sessions = history.filter(entry => key(new Date(entry.at)) === key(selected));
   const scheduled = plans.filter(plan => plan.day === weekday.format(selected));
@@ -39,10 +41,12 @@ export function CalendarView({history, plans, onPlan, onSession, unit='kg', comp
       })}
     </div>
     <section className={compact?'calendar-list':'sheet preferences calendar-list'}><h2>{longDate.format(selected)}</h2>
-      {sessions.map(item=><button type="button" className="outline full" key={item.id} onClick={()=>onSession?.(item)}>{item.name} · {item.sets} Sätze{item.durationSeconds!=null&&' · '+formatTime(item.durationSeconds)} <ChevronRight size={17}/></button>)}
+      {sessions.map(item=><button type="button" className="outline full" key={item.id} onClick={()=>setSelectedSession(item)}>{item.name} · {item.sets} Sätze{item.durationSeconds!=null&&' · '+formatTime(item.durationSeconds)} <ChevronRight size={17}/></button>)}
       {!compact&&!sessions.length && !scheduled.length && <p>Kein Training</p>}
       {scheduled.map(plan => <button className="outline" key={plan.id} onClick={() => onPlan(plan.id)}>{plan.name} öffnen <ChevronRight size={17}/></button>)}
     </section>
+    {selectedSession&&!confirmDelete&&<BottomSheet title={selectedSession.name} onClose={()=>setSelectedSession(null)}><p>{longDate.format(new Date(selectedSession.at))} · {selectedSession.sets} Sätze{selectedSession.durationSeconds!=null&&' · '+formatTime(selectedSession.durationSeconds)}</p>{(selectedSession.exercises??[]).map(ex=><div key={ex.id} className="calendar-session-exercise"><strong>{ex.name}</strong><span>{(ex.rows??[]).filter(row=>row?.done).length} Sätze</span></div>)}{onDeleteSession&&<button type="button" className="danger full" onClick={()=>setConfirmDelete(true)}><Trash2 size={18}/> Einheit löschen</button>}</BottomSheet>}
+    {selectedSession&&confirmDelete&&<BottomSheet title="Einheit löschen?" onClose={()=>setConfirmDelete(false)}><p>Diese gespeicherte Einheit wird aus dem Kalender und der Statistik entfernt.</p><button type="button" className="danger full" onClick={()=>{onDeleteSession(selectedSession.id);setConfirmDelete(false);setSelectedSession(null);}}>Einheit löschen</button></BottomSheet>}
   </div>;
 }
 
