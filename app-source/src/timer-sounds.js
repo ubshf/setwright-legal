@@ -133,10 +133,11 @@ export function primeTimerAudio(tone='boxing'){
   return !!context;
 }
 
-function playBuffer(kind,tone='boxing',strike=0){
+function playBuffer(kind,tone='boxing',strike=0,deadline=Infinity){
   const context=getAudioContext();
   if(!context)return false;
   const start=()=>{
+    if(document.hidden||Date.now()>deadline)return false;
     try{
       clearTimeout(suspendTimer);
       const source=context.createBufferSource();source.buffer=getBuffer(context,kind,tone,strike);source.connect(context.destination);source.onended=()=>suspendWhenIdle(context);source.start(0);return true;
@@ -149,9 +150,9 @@ function playBuffer(kind,tone='boxing',strike=0){
   return start();
 }
 
-function playCountdown(){playBuffer('countdown');}
+function playCountdown(deadline){return playBuffer('countdown','boxing',0,deadline);}
 
-function playEndStrike(tone='boxing',strike=0){playBuffer('end',validTone(tone),strike);}
+function playEndStrike(tone='boxing',strike=0,deadline){return playBuffer('end',validTone(tone),strike,deadline);}
 
 export function previewRestSound(tone='boxing'){
   if(tone==='off')return;
@@ -166,23 +167,32 @@ export function scheduleRestSounds(until,tone='boxing'){
   let cancelled=false;
   const schedule=(timestamp,id,callback)=>{
     const key=`${until}-${id}`;
-    if(played.has(key))return;
+    if(played.has(key)||timestamp<Date.now())return;
     const timer=setTimeout(()=>{
-      if(cancelled||played.has(key))return;
+      if(cancelled||played.has(key)||document.hidden||Date.now()-timestamp>450)return;
       played.add(key);if(played.size>64)played.delete(played.values().next().value);
-      callback();
-    },Math.max(0,timestamp-Date.now()));
+      callback(timestamp+450);
+    },timestamp-Date.now());
     timers.push(timer);
   };
   const now=Date.now();
-  if(until-now>-1500){
+  if(until<=now){
+    if(!document.hidden&&now-until<15000&&!played.has(`${until}-end-0`)){
+      soundSpecs[safeTone].offsets.forEach((_,index)=>played.add(`${until}-end-${index}`));
+      playEndStrike(safeTone,0,now+1000);
+      try { navigator.vibrate?.([80,40,80]); } catch {}
+    }
+  }else{
     // Exactly three countdown pips while 3, 2 and 1 seconds remain.
     // The timer reaching zero only starts the selected rest-end sound.
     [3,2,1].forEach(seconds=>{
       const timestamp=until-seconds*1000;
-      if(timestamp>=now-250&&timestamp<until)schedule(timestamp,`countdown-${seconds}`,playCountdown);
+      if(timestamp>=now&&timestamp<until)schedule(timestamp,`countdown-${seconds}`,playCountdown);
     });
-    soundSpecs[safeTone].offsets.forEach((offset,index)=>schedule(until+offset,`end-${index}`,()=>playEndStrike(safeTone,index)));
+    soundSpecs[safeTone].offsets.forEach((offset,index)=>schedule(until+offset,`end-${index}`,deadline=>{
+      if(index===0)try { navigator.vibrate?.([80,40,80]); } catch {}
+      playEndStrike(safeTone,index,deadline);
+    }));
   }
   return()=>{cancelled=true;timers.forEach(clearTimeout);};
 }

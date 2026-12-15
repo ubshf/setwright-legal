@@ -13,6 +13,7 @@
     const auth = session();
     const response = await fetch(ENDPOINT, {
       method: 'POST',
+      keepalive: true,
       headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${auth?.access_token || SUPABASE_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, ...data }),
     });
@@ -154,6 +155,11 @@
       const dueAt = wanted[key];
       if (dueAt && previous[key] === dueAt) continue;
       try {
+        if (!dueAt && previous[key] && previous[key] <= Date.now()) {
+          delete previous[key];
+          localStorage.setItem(JOBS_KEY, JSON.stringify(previous));
+          continue;
+        }
         if (previous[key] || !dueAt) await call('cancel', { jobKey: key });
         if (dueAt) await call('schedule', { jobKey: key, dueAt });
         if (dueAt) previous[key] = dueAt;
@@ -165,7 +171,7 @@
   function queueSync() {
     if (syncQueued) return;
     syncQueued = true;
-    setTimeout(() => syncJobs().catch(error => console.warn('Push-Timer:', error)), 250);
+    setTimeout(() => syncJobs().catch(error => console.warn('Push-Timer:', error)), 0);
   }
 
   const originalSetItem = Storage.prototype.setItem;
