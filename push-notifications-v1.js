@@ -5,8 +5,10 @@
   const JOBS_KEY = 'setwright-push-schedule-v1';
   const WORKOUT_REMINDER_KEY = 'setwright-push-workout-reminder-v1';
   const ENDPOINT = `${SUPABASE_URL}/functions/v1/push-notifications`;
+  const DEFAULT_PREFS = { plan_enabled:false, plan_time:'18:00', plan_days:[], timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin', friend_enabled:false, friend_mode:'immediate', friend_time:'18:00', reaction_enabled:true, mention_enabled:true };
   let busy = false;
   let syncQueued = false;
+  let pushPrefs = null, prefsUser = null, prefsPromise = null, lastPlanDays = '';
 
   const session = () => { try { return JSON.parse(localStorage.getItem('satzwerk-auth') || 'null'); } catch { return null; } };
   const call = async (action, data = {}) => {
@@ -27,6 +29,35 @@
   };
   const isIOS = () => /iPhone|iPad|iPod/i.test(navigator.userAgent);
   const standalone = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  const planDays = () => {
+    let data;try { data = JSON.parse(localStorage.getItem(STATE_KEY) || '{}'); } catch { data = {}; }
+    const names = ['sonntag','montag','dienstag','mittwoch','donnerstag','freitag','samstag'];
+    return [...new Set((data.plans || []).map(plan => names.indexOf(String(plan.day || '').toLocaleLowerCase())).filter(day => day >= 0))].sort();
+  };
+  async function loadPreferences() {
+    const userId = session()?.user?.id;
+    if (!userId) return;
+    if (prefsUser === userId && pushPrefs) return;
+    if (prefsPromise) return prefsPromise;
+    prefsPromise = call('get-preferences').then(result => { prefsUser = userId;pushPrefs = {...DEFAULT_PREFS,...result.preferences};renderPreferences();}).catch(error => message(error.message)).finally(() => { prefsPromise = null; });
+    return prefsPromise;
+  }
+  async function savePreferences(patch) {
+    if (!session()?.access_token) return;
+    await loadPreferences();
+    if (!pushPrefs) return;
+    pushPrefs = {...pushPrefs,...patch,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || pushPrefs.timezone};
+    renderPreferences();
+    try { await call('set-preferences',{preferences:pushPrefs});message('Benachrichtigungseinstellungen gespeichert.'); }
+    catch(error) { message(error.message || 'Einstellungen konnten nicht gespeichert werden.'); }
+  }
+  function renderPreferences() {
+    const panel = document.querySelector('[data-push-settings]');if(!panel || !pushPrefs)return;
+    for(const key of ['plan_enabled','friend_enabled','reaction_enabled','mention_enabled']){const field=panel.querySelector(`[data-push-pref="${key}"]`);if(field)field.checked=!!pushPrefs[key];}
+    for(const key of ['plan_time','friend_time','friend_mode']){const field=panel.querySelector(`[data-push-pref="${key}"]`);if(field)field.value=pushPrefs[key];}
+    const friendTime=panel.querySelector('[data-friend-time-row]');if(friendTime)friendTime.hidden=pushPrefs.friend_mode!=='daily';
+    const days=panel.querySelector('[data-plan-days]');if(days)days.textContent=pushPrefs.plan_days?.length?`Geplant: ${pushPrefs.plan_days.map(day=>['So','Mo','Di','Mi','Do','Fr','Sa'][day]).join(', ')}`:'Für flexible Trainingstage gibt es keine feste Erinnerung.';
+  }
 
   function getControl() {
     const settingsMain = [...document.querySelectorAll('main.app-main')].find(main =>
@@ -44,7 +75,7 @@
     panel = document.createElement('section');
     panel.className = 'sheet preferences push-notification-settings';
     panel.dataset.pushSettings = 'true';
-    panel.innerHTML = '<h2>Benachrichtigungen</h2><p class="push-notification-note">Satzpausen-Ende auf diesem Gerät erhalten.</p><button type="button" class="outline full" data-push-toggle>Benachrichtigungen werden geprüft …</button><small class="push-notification-status" data-push-status aria-live="polite"></small><label class="pref-row push-workout-reminder"><span><strong>Nach drei Stunden erinnern</strong><small>Benachrichtigen, wenn eine Einheit länger als drei Stunden läuft.</small></span><input type="checkbox" data-push-workout-reminder></label>';
+    panel.innerHTML = '<h2>Benachrichtigungen</h2><p class="push-notification-note">Satzpausen, Training und Social auf diesem Gerät erhalten.</p><button type="button" class="outline full" data-push-toggle>Benachrichtigungen werden geprüft …</button><small class="push-notification-status" data-push-status aria-live="polite"></small><label class="pref-row push-workout-reminder"><span><strong>Nach drei Stunden erinnern</strong><small>Wenn eine Einheit länger als drei Stunden läuft.</small></span><input type="checkbox" data-push-workout-reminder></label><div class="push-setting-group"><h3>Motivation</h3><label class="pref-row"><span><strong>Am Trainingstag erinnern</strong><small data-plan-days></small></span><input type="checkbox" data-push-pref="plan_enabled"></label><label class="pref-row push-time-row"><span>Uhrzeit für Trainingstage</span><input type="time" data-push-pref="plan_time"></label><label class="pref-row"><span><strong>Wenn Freunde trainiert haben</strong><small>Bei einem neu geteilten Training.</small></span><input type="checkbox" data-push-pref="friend_enabled"></label><label class="pref-row push-time-row"><span>Zustellung</span><select data-push-pref="friend_mode"><option value="immediate">Sofort</option><option value="daily">Zur gewählten Uhrzeit</option></select></label><label class="pref-row push-time-row" data-friend-time-row hidden><span>Uhrzeit für Freundesaktivitäten</span><input type="time" data-push-pref="friend_time"></label></div><div class="push-setting-group"><h3>Social</h3><label class="pref-row"><span><strong>Reaktionen</strong><small>Wenn jemand auf deine Nachricht oder dein Training reagiert.</small></span><input type="checkbox" data-push-pref="reaction_enabled"></label><label class="pref-row"><span><strong>Antworten und @Markierungen</strong><small>Mit kurzem Ausschnitt der Nachricht.</small></span><input type="checkbox" data-push-pref="mention_enabled"></label></div>';
     general.append(panel);
     panel.querySelector('[data-push-toggle]').addEventListener('click', togglePush);
     const workoutReminder = panel.querySelector('[data-push-workout-reminder]');
@@ -53,6 +84,8 @@
       localStorage.setItem(WORKOUT_REMINDER_KEY, String(workoutReminder.checked));
       queueSync();
     });
+    panel.querySelectorAll('[data-push-pref]').forEach(field=>field.addEventListener('change',()=>savePreferences({[field.dataset.pushPref]:field.type==='checkbox'?field.checked:field.value})));
+    loadPreferences();renderPreferences();
     updateControl();
     return panel;
   }
@@ -64,6 +97,7 @@
   async function updateControl() {
     const panel = getControl();
     if (!panel) return;
+    if (session()?.access_token && (!pushPrefs || prefsUser !== session()?.user?.id)) loadPreferences();
     const button = panel.querySelector('[data-push-toggle]');
     const workoutReminder = panel.querySelector('[data-push-workout-reminder]');
     workoutReminder.checked = localStorage.getItem(WORKOUT_REMINDER_KEY) !== 'false';
@@ -71,6 +105,7 @@
       button.textContent = 'Benachrichtigungen nicht verfügbar';
       button.disabled = true;
       workoutReminder.disabled = true;
+      panel.querySelectorAll('[data-push-pref]').forEach(field=>field.disabled=true);
       message(isIOS() && !standalone() ? 'Auf dem iPhone zuerst „Zum Home-Bildschirm“ hinzufügen und die App von dort öffnen.' : 'Dieser Browser unterstützt keine Hintergrund-Benachrichtigungen.');
       return;
     }
@@ -78,6 +113,7 @@
       button.textContent = 'Bei Setwright anmelden';
       button.disabled = true;
       workoutReminder.disabled = true;
+      panel.querySelectorAll('[data-push-pref]').forEach(field=>field.disabled=true);
       message('Für geräteübergreifende Push-Zustellung ist ein Setwright-Konto nötig.');
       return;
     }
@@ -85,8 +121,9 @@
       const subscription = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
       button.disabled = false;
       workoutReminder.disabled = !subscription;
+      panel.querySelectorAll('[data-push-pref]').forEach(field=>field.disabled=false);
       button.textContent = subscription ? 'Benachrichtigungen ausschalten' : 'Benachrichtigungen einschalten';
-      message(Notification.permission === 'denied' ? 'Benachrichtigungen sind in den Geräteeinstellungen blockiert.' : subscription ? 'Dieses Gerät ist für Satzpausen und die Drei-Stunden-Erinnerung angemeldet.' : 'Benachrichtigungen sind auf diesem Gerät ausgeschaltet.');
+      message(Notification.permission === 'denied' ? 'Benachrichtigungen sind in den Geräteeinstellungen blockiert.' : subscription ? 'Dieses Gerät empfängt deine aktivierten Benachrichtigungen.' : 'Benachrichtigungen sind auf diesem Gerät ausgeschaltet.');
     } catch (error) {
       button.textContent = 'Benachrichtigungen prüfen';
       button.disabled = false;
@@ -168,10 +205,21 @@
       } catch (error) { console.warn('Push-Timer:', error); }
     }
   }
+  async function syncPlanDays() {
+    if (!session()?.access_token) return;
+    let data;try { data = JSON.parse(localStorage.getItem(STATE_KEY) || '{}'); } catch { data = {}; }
+    if (!data.plans?.length) return;
+    const days=planDays(),signature=days.join(',');
+    if(signature===lastPlanDays)return;
+    await loadPreferences();
+    if(!pushPrefs)return;
+    lastPlanDays=signature;
+    if(JSON.stringify(pushPrefs.plan_days||[])!==JSON.stringify(days))await savePreferences({plan_days:days});
+  }
   function queueSync() {
     if (syncQueued) return;
     syncQueued = true;
-    setTimeout(() => syncJobs().catch(error => console.warn('Push-Timer:', error)), 0);
+    setTimeout(() => {syncJobs().catch(error => console.warn('Push-Timer:', error));syncPlanDays().catch(error => console.warn('Trainingserinnerungen:', error));}, 0);
   }
 
   const originalSetItem = Storage.prototype.setItem;

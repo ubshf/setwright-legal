@@ -40,6 +40,47 @@ async function signedInUser(req: Request) {
   return error ? null : data.user;
 }
 
+const defaults = { plan_enabled: false, plan_time: "18:00", plan_days: [] as number[], timezone: "Europe/Berlin", friend_enabled: false, friend_mode: "immediate", friend_time: "18:00", reaction_enabled: true, mention_enabled: true };
+async function preferences(userId: string) {
+  const { data, error } = await admin.from("setwright_push_preferences").select("*").eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  return { ...defaults, ...data };
+}
+function localParts(date: Date, zone: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(date);
+  return Object.fromEntries(parts.map(part => [part.type, part.value]));
+}
+function nextLocalTime(time: string, zone: string) {
+  const now = Date.now();
+  for (let minute = 0; minute <= 25 * 60; minute++) {
+    const date = new Date(now + minute * 60000);
+    const parts = localParts(date, zone);
+    if (`${parts.hour}:${parts.minute}` === time && date.getTime() > now + 30000) return date.toISOString();
+  }
+  return new Date(now + 86400000).toISOString();
+}
+async function queueEvent(userId: string, key: string, category: string, title: string, body: string, dueAt = new Date().toISOString()) {
+  const { error } = await admin.from("setwright_push_events").upsert({ user_id: userId, event_key: key, category, title: title.slice(0, 100), body: body.slice(0, 180), due_at: dueAt }, { onConflict: "user_id,event_key", ignoreDuplicates: true });
+  if (error) throw error;
+}
+async function sendToUser(userId: string, payload: { title: string; body: string; tag: string; url?: string }) {
+  const { data: subscriptions, error } = await admin.from("setwright_push_subscriptions").select("endpoint,p256dh,auth").eq("user_id", userId);
+  if (error) throw error;
+  let sent = 0, failed = false;
+  for (const sub of subscriptions ?? []) {
+    try {
+      await (webpush as any).sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify({ ...payload, url: payload.url ?? "./" }), { TTL: 3600, urgency: "high" });
+      sent++;
+    } catch (error) {
+      const status = (error as { statusCode?: number }).statusCode;
+      if (status === 404 || status === 410) await admin.from("setwright_push_subscriptions").delete().eq("endpoint", sub.endpoint);
+      else failed = true;
+    }
+  }
+  return { sent, failed };
+}
+const excerpt = (value: unknown) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, 100);
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -60,44 +101,120 @@ Deno.serve(async (req) => {
         .order("due_at", { ascending: true })
         .limit(200);
       if (error) throw error;
-      if (!jobs?.length) return json({ sent: 0 });
       (webpush as any).setVapidDetails("mailto:notifications@setwright.app", current.vapid_public, current.vapid_private);
       let sent = 0;
       for (const job of jobs) {
-        const { data: subscriptions, error: subError } = await admin.from("setwright_push_subscriptions")
-          .select("endpoint,p256dh,auth").eq("user_id", job.user_id);
-        if (subError) throw subError;
-        let failed = false;
-        for (const sub of subscriptions ?? []) {
-          const payload = JSON.stringify({
-            title: job.kind === "rest" ? "Satzpause beendet" : "Weiter trainieren?",
-            body: job.kind === "rest" ? "Deine Satzpause ist vorbei." : "Trainierst du noch? Deine Einheit läuft seit drei Stunden.",
-            tag: job.job_key,
-            url: "./",
-          });
-          try {
-            await (webpush as any).sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload, { TTL: 3600, urgency: "high" });
-            sent++;
-          } catch (error) {
-            const status = (error as { statusCode?: number }).statusCode;
-            if (status === 404 || status === 410) {
-              await admin.from("setwright_push_subscriptions").delete().eq("endpoint", sub.endpoint);
-            } else failed = true;
-          }
-        }
-        if (!subscriptions?.length || !failed) {
-          await admin.from("setwright_push_jobs").delete().eq("user_id", job.user_id).eq("job_key", job.job_key);
-        } else if (job.attempts >= 20) {
+        const result = await sendToUser(job.user_id, {
+          title: job.kind === "rest" ? "Satzpause beendet" : "Weiter trainieren?",
+          body: job.kind === "rest" ? "Deine Satzpause ist vorbei." : "Trainierst du noch? Deine Einheit läuft seit drei Stunden.",
+          tag: job.job_key,
+        });
+        sent += result.sent;
+        if (!result.failed || job.attempts >= 20) {
           await admin.from("setwright_push_jobs").delete().eq("user_id", job.user_id).eq("job_key", job.job_key);
         } else {
           await admin.from("setwright_push_jobs").update({ attempts: job.attempts + 1 }).eq("user_id", job.user_id).eq("job_key", job.job_key);
         }
+      }
+      const { data: reminders, error: prefsError } = await admin.from("setwright_push_preferences").select("user_id,plan_days,plan_time,timezone").eq("plan_enabled", true);
+      if (prefsError) throw prefsError;
+      for (const pref of reminders ?? []) {
+        try {
+          const local = localParts(new Date(), pref.timezone);
+          const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(local.weekday);
+          const currentMinute = Number(local.hour) * 60 + Number(local.minute);
+          const dueMinute = Number(pref.plan_time.slice(0, 2)) * 60 + Number(pref.plan_time.slice(3));
+          if (pref.plan_days?.includes(day) && currentMinute >= dueMinute && currentMinute - dueMinute < 5) {
+            await queueEvent(pref.user_id, `plan:${local.year}-${local.month}-${local.day}`, "plan", "Heute ist Trainingstag 💪", "Dein Training steht heute an. Viel Spaß beim Trainieren!");
+          }
+        } catch (error) { console.error("Plan reminder", error); }
+      }
+      const { data: events, error: eventsError } = await admin.from("setwright_push_events").select("*").is("sent_at", null).lte("due_at", new Date().toISOString()).order("due_at", { ascending: true }).limit(200);
+      if (eventsError) throw eventsError;
+      for (const event of events ?? []) {
+        const pref = await preferences(event.user_id);
+        const enabled = event.category === "plan" ? pref.plan_enabled : event.category === "friend" ? pref.friend_enabled : event.category === "reaction" ? pref.reaction_enabled : pref.mention_enabled;
+        const result = enabled ? await sendToUser(event.user_id, { title: event.title, body: event.body, tag: event.event_key }) : { sent: 0, failed: false };
+        sent += result.sent;
+        if (!result.failed || event.attempts >= 20) await admin.from("setwright_push_events").update({ sent_at: new Date().toISOString() }).eq("user_id", event.user_id).eq("event_key", event.event_key);
+        else await admin.from("setwright_push_events").update({ attempts: event.attempts + 1 }).eq("user_id", event.user_id).eq("event_key", event.event_key);
       }
       return json({ sent });
     }
 
     const user = await signedInUser(req);
     if (!user) return json({ error: "Bitte melde dich an." }, 401);
+    if (body?.action === "get-preferences") return json({ preferences: await preferences(user.id) });
+    if (body?.action === "set-preferences") {
+      const current = await preferences(user.id);
+      const patch = body.preferences ?? {};
+      const next: Record<string, any> = Object.fromEntries(Object.keys(defaults).map(key => [key, key in patch ? patch[key] : current[key as keyof typeof defaults]]));
+      if (!["plan_enabled", "friend_enabled", "reaction_enabled", "mention_enabled"].every(key => typeof next[key] === "boolean") ||
+        !["plan_time", "friend_time"].every(key => /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(String(next[key]))) ||
+        !Array.isArray(next.plan_days) || next.plan_days.some((day: unknown) => !Number.isInteger(day) || Number(day) < 0 || Number(day) > 6) ||
+        !["immediate", "daily"].includes(String(next.friend_mode)) || typeof next.timezone !== "string" || next.timezone.length > 64) return json({ error: "Ungültige Einstellungen." }, 400);
+      try { new Intl.DateTimeFormat("en", { timeZone: next.timezone }); } catch { return json({ error: "Ungültige Zeitzone." }, 400); }
+      const { error } = await admin.from("setwright_push_preferences").upsert({ user_id: user.id, ...next, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      if (error) throw error;
+      return json({ preferences: next });
+    }
+    if (body?.action === "notify-reaction") {
+      const postId = String(body.postId ?? "");
+      const { data: reaction } = await admin.from("social_reactions_test").select("emoji").eq("post_id", postId).eq("user_id", user.id).maybeSingle();
+      const { data: post } = await admin.from("social_posts_test").select("id,author,kind,body").eq("id", postId).maybeSingle();
+      if (!reaction || !post || post.author === user.id) return json({ queued: 0 });
+      const pref = await preferences(post.author);
+      if (!pref.reaction_enabled) return json({ queued: 0 });
+      const { data: actor } = await admin.from("social_profiles_test").select("name").eq("id", user.id).maybeSingle();
+      const name = excerpt(actor?.name || "Jemand");
+      const subject = post.kind === "workout" ? `dein Training „${excerpt(post.body?.name)}“` : `deine Nachricht „${excerpt(post.body?.text || post.body?.attachments?.[0]?.name || "Anhang") || "Anhang"}“`;
+      await queueEvent(post.author, `reaction:${postId}:${user.id}:${reaction.emoji}`, "reaction", `${name} hat reagiert ${reaction.emoji}`, `Auf ${subject}`);
+      return json({ queued: 1 });
+    }
+    if (body?.action === "notify-message") {
+      const postId = String(body.postId ?? "");
+      const { data: post } = await admin.from("social_posts_test").select("id,author,kind,body").eq("id", postId).maybeSingle();
+      if (!post || post.author !== user.id || post.kind !== "message") return json({ queued: 0 });
+      const { data: actor } = await admin.from("social_profiles_test").select("name").eq("id", user.id).maybeSingle();
+      const name = excerpt(actor?.name || "Jemand"), snippet = excerpt(post.body?.text || post.body?.attachments?.[0]?.name || "Anhang");
+      const recipients = new Map<string, "mention" | "reply">();
+      const mentions = Array.isArray(post.body?.mentions) ? post.body.mentions : [];
+      const text = String(post.body?.text || "");
+      for (const id of mentions.slice(0, 20)) {
+        if (typeof id !== "string" || id === user.id) continue;
+        const { data: person } = await admin.from("social_profiles_test").select("handle").eq("id", id).maybeSingle();
+        if (person?.handle && text.toLocaleLowerCase().includes(`@${String(person.handle).replace(/^@/, "").toLocaleLowerCase()}`)) recipients.set(id, "mention");
+      }
+      if (post.body?.replyTo) {
+        const { data: target } = await admin.from("social_posts_test").select("author").eq("id", post.body.replyTo).maybeSingle();
+        if (target?.author && target.author !== user.id && !recipients.has(target.author)) recipients.set(target.author, "reply");
+      }
+      let queued = 0;
+      for (const [recipient, category] of recipients) {
+        const pref = await preferences(recipient);
+        if (!pref.mention_enabled) continue;
+        await queueEvent(recipient, `${category}:${postId}`, category, category === "mention" ? `${name} hat dich erwähnt` : `${name} hat dir geantwortet`, snippet);
+        queued++;
+      }
+      return json({ queued });
+    }
+    if (body?.action === "notify-workout") {
+      const postId = String(body.postId ?? "");
+      const { data: post } = await admin.from("social_posts_test").select("id,author,kind,body").eq("id", postId).maybeSingle();
+      if (!post || post.author !== user.id || post.kind !== "workout") return json({ queued: 0 });
+      const { data: actor } = await admin.from("social_profiles_test").select("name").eq("id", user.id).maybeSingle();
+      const { data: friends, error } = await admin.from("social_friends_test").select("sender,recipient").eq("status", "accepted").or(`sender.eq.${user.id},recipient.eq.${user.id}`);
+      if (error) throw error;
+      let queued = 0;
+      for (const friend of friends ?? []) {
+        const recipient = friend.sender === user.id ? friend.recipient : friend.sender, pref = await preferences(recipient);
+        if (!pref.friend_enabled) continue;
+        const due = pref.friend_mode === "daily" ? nextLocalTime(pref.friend_time, pref.timezone) : new Date().toISOString();
+        await queueEvent(recipient, `friend:${postId}`, "friend", `${excerpt(actor?.name || "Ein Freund")} hat trainiert 💪`, `${excerpt(post.body?.name || "Training")} abgeschlossen. Wann bist du dran?`, due);
+        queued++;
+      }
+      return json({ queued });
+    }
     if (body?.action === "subscribe") {
       const sub = body.subscription;
       const endpoint = new URL(String(sub?.endpoint ?? ""));
