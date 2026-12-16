@@ -20,6 +20,7 @@
   let keyboardLayout=null,searchTimer=null,searchSequence=0,refreshSequence=0,mentionSearchTimer=null,mentionSearchSequence=0,sendingMessage=false,composerDraft='',pendingMessageId=null,replyingMessageId=null,mentionMatches=[];
   let people=[],remotePosts=[],sessionUser=null,serverError='',editingMessage=null,lastProfileSyncUser=null,lastProfileSyncSignature='',profileSyncPromise=null;
   let view='feed', modal=null, returnView='feed', dock, appMain, root;
+  let pendingNotificationPost=null;
   try{if(typeof screen.orientation?.lock==='function')screen.orientation.lock('portrait').catch(()=>{});}catch{}
 
   const icon = name => ({
@@ -150,8 +151,10 @@
     if(socialOn)socialButton?.setAttribute('aria-current','page');
     else socialButton?.removeAttribute('aria-current');
   }
-  function show(){if(!ensureUI())return;root.hidden=false;appMain.hidden=true;updateDock();render();refreshSocial().then(publishWorkout).then(()=>refreshSocial()).catch(showServerError);}
+  function show(){if(!ensureUI())return;root.hidden=false;appMain.hidden=true;updateDock();render();refreshSocial().then(publishWorkout).then(()=>refreshSocial()).then(()=>requestAnimationFrame(focusNotificationPost)).catch(showServerError);}
   function hide(){releaseKeyboard();if(root&&!root.hidden){root.hidden=true;if(appMain)appMain.hidden=false;updateDock();requestAnimationFrame(()=>requestAnimationFrame(updateDock));}}
+  function openNotificationSocial(){const url=new URL(location.href);if(url.searchParams.get('open')!=='social'||!ensureUI())return;pendingNotificationPost=url.searchParams.get('post');view='feed';modal=null;show();url.searchParams.delete('open');url.searchParams.delete('post');history.replaceState(history.state,'',url.pathname+url.search+url.hash);}
+  function focusNotificationPost(){if(!pendingNotificationPost||!root||root.hidden)return;const id=CSS.escape(pendingNotificationPost),target=root.querySelector(`[data-message-id="${id}"], [data-feed-card="${id}"]`);if(!target)return;pendingNotificationPost=null;target.scrollIntoView({block:'center'});target.classList.add('sp-message-highlight');setTimeout(()=>target.classList.remove('sp-message-highlight'),1600);}
 
   function postTime(value){const time=Date.parse(value);if(!Number.isFinite(time))return value||'';const minutes=Math.max(0,Math.floor((Date.now()-time)/60000));return minutes<1?'gerade eben':minutes<60?`vor ${minutes} Min.`:new Date(time).toDateString()===new Date().toDateString()?`vor ${Math.floor(minutes/60)} Std.`:new Date(time).toDateString()===new Date(Date.now()-86400000).toDateString()?'gestern':new Date(time).toLocaleDateString('de-DE');}
   function makeFeedCard(person,workout,own=false){
@@ -418,7 +421,7 @@
   refreshSocial().then(publishWorkout).catch(showServerError);setInterval(()=>{if(!document.hidden&&!root?.hidden)refreshSocial().then(publishWorkout).then(()=>refreshSocial()).catch(showServerError);},5000);
   document.addEventListener('click',event=>{if(event.target.closest('nav.tabbar.glass-dock [data-dock-tab]:not([data-social-tab])'))hide();},true);
   document.addEventListener('pointerdown',event=>{if(!event.target.closest('.sp-reaction-area'))root?.querySelectorAll('.sp-reaction-picker:not([hidden])').forEach(picker=>picker.hidden=true);},true);
-  const observer=new MutationObserver(()=>{if(ensureUI()&&!root.hidden&&appMain.hidden!==true)appMain.hidden=true;});
+  const observer=new MutationObserver(()=>{if(ensureUI()){if(!root.hidden&&appMain.hidden!==true)appMain.hidden=true;openNotificationSocial();}});
   observer.observe(document.documentElement,{childList:true,subtree:true});
-  const start=()=>ensureUI();if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+  const start=()=>{if(ensureUI())openNotificationSocial();};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();

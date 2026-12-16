@@ -108,6 +108,7 @@ Deno.serve(async (req) => {
           title: job.kind === "rest" ? "Satzpause beendet" : "Weiter trainieren?",
           body: job.kind === "rest" ? "Deine Satzpause ist vorbei." : "Trainierst du noch? Deine Einheit läuft seit drei Stunden.",
           tag: job.job_key,
+          url: "./?open=training",
         });
         sent += result.sent;
         if (!result.failed || job.attempts >= 20) {
@@ -134,7 +135,9 @@ Deno.serve(async (req) => {
       for (const event of events ?? []) {
         const pref = await preferences(event.user_id);
         const enabled = event.category === "plan" ? pref.plan_enabled : event.category === "friend" ? pref.friend_enabled : event.category === "reaction" ? pref.reaction_enabled : pref.mention_enabled;
-        const result = enabled ? await sendToUser(event.user_id, { title: event.title, body: event.body, tag: event.event_key }) : { sent: 0, failed: false };
+        const postId = event.event_key.split(":")[1];
+        const url = event.category === "plan" ? "./?open=dashboard" : `./?open=social&post=${encodeURIComponent(postId)}`;
+        const result = enabled ? await sendToUser(event.user_id, { title: event.title, body: event.body, tag: event.event_key, url }) : { sent: 0, failed: false };
         sent += result.sent;
         if (!result.failed || event.attempts >= 20) await admin.from("setwright_push_events").update({ sent_at: new Date().toISOString() }).eq("user_id", event.user_id).eq("event_key", event.event_key);
         else await admin.from("setwright_push_events").update({ attempts: event.attempts + 1 }).eq("user_id", event.user_id).eq("event_key", event.event_key);

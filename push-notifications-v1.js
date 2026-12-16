@@ -228,9 +228,23 @@
     if (key === STATE_KEY || key === 'satzwerk-auth') queueSync();
   };
   window.addEventListener('storage', event => { if (event.key === STATE_KEY || event.key === 'satzwerk-auth') queueSync(); });
+  navigator.serviceWorker?.addEventListener('message', event => {
+    if (event.data?.type !== 'setwright-notification-open') return;
+    const target = new URL(event.data.url, location.href);
+    if (target.origin === location.origin && target.pathname === location.pathname) location.assign(target.href);
+  });
+  function openRequestedTraining() {
+    const url = new URL(location.href);
+    if (url.searchParams.get('open') !== 'training') return;
+    if (!document.querySelector('main.app-main')) return;
+    const activePlan = document.querySelector('.plan-panel[data-active="true"] .plan-entry');
+    url.searchParams.delete('open');
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    activePlan?.click();
+  }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { queueSync(); updateControl(); } });
-  const observer = new MutationObserver(() => { getControl(); });
+  const observer = new MutationObserver(() => { getControl();openRequestedTraining(); });
   observer.observe(document.documentElement, { childList: true, subtree: true });
-  getControl();
+  getControl();openRequestedTraining();
   queueSync();
 })();
