@@ -13,7 +13,7 @@ export const setCount=(rows,ex)=>rows==null?ex.sets:rows.length;
 export const isDone=(rows,ex)=>setCount(rows,ex)>0&&Array.from({length:setCount(rows,ex)},(_,i)=>rows?.[i]?.done).every(Boolean);
 const plannedReps=value=>{const match=String(value??'').match(/(\d+)(?:[–-](\d+))?/);return match?Math.round((Number(match[1])+Number(match[2]??match[1]))/2):'';};
 
-export function SetScreen({ex,rows,onRows,onCelebrate,pauseSeconds,onSetDone,unit,onProgress,onFinish,onBack,onNavigateExercise,exerciseList=[],elapsed}){
+export function SetScreen({ex,rows,onRows,userNote='',onNote,onCelebrate,pauseSeconds,onSetDone,unit,onProgress,onFinish,onBack,onNavigateExercise,exerciseList=[],elapsed}){
   const format=new Intl.NumberFormat(currentLocale(),{maximumFractionDigits:2});
   const [editing,setEditing]=useState(null);
   const [actions,setActions]=useState(null);
@@ -28,7 +28,9 @@ export function SetScreen({ex,rows,onRows,onCelebrate,pauseSeconds,onSetDone,uni
   const [swiped,setSwiped]=useState(null);
   const gesture=useRef(null);
   const scrollContent=useRef(null);
+  const noteInput=useRef(null);
   const [pull,setPull]=useState(null);
+  useEffect(()=>{const input=noteInput.current;if(input){input.style.height='auto';input.style.height=`${input.scrollHeight}px`;}},[userNote]);
   const exerciseIndex=exerciseList.findIndex(item=>item.id===ex.id);
   const startSwipe=y=>{gesture.current={start:y,last:y,target:null,readyAt:0,ready:false,timer:null,maxDistance:0,maxDelta:0,cancelled:false};};
   const moveSwipe=event=>{
@@ -48,8 +50,8 @@ export function SetScreen({ex,rows,onRows,onCelebrate,pauseSeconds,onSetDone,uni
   };
   const endSwipe=(event,cancel=false)=>{if(event.pointerType==='touch')return;const state=gesture.current;if(!state)return;clearTimeout(state.timer);const delta=state.start-event.clientY,target=!cancel&&!state.cancelled&&state.ready&&Math.abs(delta)>=68&&state.target;gesture.current=null;setPull(null);if(target)onNavigateExercise?.(target.id);};
   useEffect(()=>{const node=scrollContent.current;if(!node)return;
-    const start=event=>{if(event.touches.length===1)startSwipe(event.touches[0].clientY);};
-    const move=event=>{const state=gesture.current;if(!state||event.touches.length!==1)return;const y=event.touches[0].clientY;if(Math.abs(state.start-y)>44||state.maxDistance>=44){event.preventDefault();moveSwipe({clientY:y});}else{node.scrollTop+=state.last-y;state.last=y;}};
+    const start=event=>{if(event.touches.length===1){startSwipe(event.touches[0].clientY);gesture.current.noteInput=!!event.target.closest('.exercise-note');}};
+    const move=event=>{const state=gesture.current;if(!state||event.touches.length!==1)return;const y=event.touches[0].clientY;if(state.noteInput){node.scrollTop+=state.last-y;state.last=y;return;}if(Math.abs(state.start-y)>44||state.maxDistance>=44){event.preventDefault();moveSwipe({clientY:y});}else{node.scrollTop+=state.last-y;state.last=y;}};
     const end=event=>{if(gesture.current)endSwipe({clientY:event.changedTouches[0]?.clientY??gesture.current.start});};
     const cancel=event=>{if(gesture.current)endSwipe({clientY:event.changedTouches[0]?.clientY??gesture.current.start},true);};
     node.addEventListener('touchstart',start,{passive:true});node.addEventListener('touchmove',move,{passive:false});node.addEventListener('touchend',end,{passive:true});node.addEventListener('touchcancel',cancel,{passive:true});
@@ -63,7 +65,7 @@ export function SetScreen({ex,rows,onRows,onCelebrate,pauseSeconds,onSetDone,uni
   const setEquipment=equipment=>{onRows(items.map(row=>({...row,equipment})));setEquipmentOpen(false);};
   return <>
     <div className="exercise-swipe-surface"><div className="exercise-static-header"><div className="backline"><button className="circle" aria-label="Zur Trainingsübersicht" onClick={onBack}><ArrowLeft size={22}/></button><div className="workout-tools"><button className="circle" aria-label="Übungsinfo" onClick={()=>setInfo(true)}><Info size={20}/></button></div></div></div>
-    <div ref={scrollContent} className="exercise-scroll-content" onPointerDown={event=>{if(event.pointerType!=='mouse'&&event.pointerType!=='touch')startSwipe(event.clientY);}} onPointerMove={moveSwipe} onPointerUp={endSwipe} onPointerCancel={event=>endSwipe(event,true)}><div className={'exercise-scroll-moving'+(pull?' is-pulling':'')} style={pull?{'--pull-shift':`${(pull.direction>0?-1:1)*9*pull.progress}px`}:undefined}>
+    <div ref={scrollContent} className="exercise-scroll-content" onPointerDown={event=>{if(event.pointerType!=='mouse'&&event.pointerType!=='touch'&&!event.target.closest('.exercise-note'))startSwipe(event.clientY);}} onPointerMove={moveSwipe} onPointerUp={endSwipe} onPointerCancel={event=>endSwipe(event,true)}><div className={'exercise-scroll-moving'+(pull?' is-pulling':'')} style={pull?{'--pull-shift':`${(pull.direction>0?-1:1)*9*pull.progress}px`}:undefined}>
     <header className="screen-title"><h1>{exerciseDisplayName(ex.name,items[0]?.equipment)}</h1><p>{ex.reps} Wdh. · Satzpause {formatTime(pauseSeconds)}{elapsed!=null&&' · '+formatTime(elapsed)}</p></header>
     <div className="sets">
       {items.map((row,i)=><div className={'swipe-set '+(row.dropSet||items[i+1]?.dropSet?'drop-group '+(row.dropSet?'drop-child'+(items[i+1]?.dropSet?' drop-middle':' drop-tail'):'drop-parent'):'')} key={row._key}>
@@ -79,6 +81,7 @@ export function SetScreen({ex,rows,onRows,onCelebrate,pauseSeconds,onSetDone,uni
       </div>)}
       <button className="outline add-set" onClick={()=>onRows([...items,{_key:`set-${Date.now()}-${Math.random().toString(36).slice(2)}`}])}><Plus size={19}/> Satz hinzufügen</button>
       <div className={'exercise-swipe-target inline-hint'+(pull?' is-visible':'')} data-direction={pull?.direction===1?'next':'previous'} aria-hidden="true"><strong>{pull?.name??''}</strong><span>{pull?.direction===1?'↑':'↓'}</span></div>
+      <label className="exercise-note"><span>Notizen</span><textarea ref={noteInput} value={userNote} onChange={event=>onNote?.(event.target.value)} placeholder="Notiz zu dieser Übung …" aria-label={`Notiz zu ${ex.name}`} rows={1} maxLength={4000}/></label>
     </div></div></div></div>
     {editing&&<NumberSheet title={editing.field==='kg'?'Gewicht':'Wiederholungen'} compact wheelOnly value={editing.field==='kg'?shown(items[editing.i].kg):items[editing.i].reps} step={.5} max={editing.field==='kg'?3000:999} decimal clear replaceOnFirstInput onClose={()=>setEditing(null)} onChange={value=>update(editing.i,{[editing.field]:editing.field==='kg'&&value!==''?Number((value/(unit==='lb'?pounds:1)).toFixed(8)):value})}/>}
     {actions!==null&&<BottomSheet title="Satzoptionen" onClose={()=>setActions(null)}>{!items[actions].dropSet&&!items[actions].warmup&&<button className="outline" onClick={()=>{update(actions,{warmup:true,dropSet:false});setActions(null);}}>Als Aufwärmsatz markieren</button>}<button className="outline" onClick={()=>toggleDropSet(actions)}>{items[actions].dropSet?'Weiteren Drop-Satz hinzufügen':'Drop-Satz hinzufügen'}</button><button className="outline" onClick={()=>{const row=items[actions];setExtraMode(row.extraPlates?'plates':'kg');setExtraAmount(row.extraPlates?String(row.extraPlates):Number(row.extraKg)>0?String(shown(row.extraKg)):'');setExtra(actions);setActions(null);}}>Zusatzgewicht</button><button className="danger" onClick={()=>remove(actions)}>Satz entfernen</button></BottomSheet>}

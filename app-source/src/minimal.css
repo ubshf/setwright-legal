@@ -197,6 +197,13 @@
 .rest-continue {border:0;border-radius:24px;background:var(--raised);padding:0 18px;min-height:44px;font-weight:650;}
 .rest-actions {display:flex;align-items:center;gap:7px;}
 .rest-reduce {display:flex;align-items:center;justify-content:center;gap:2px;min-width:57px;min-height:44px;padding:0 9px;border:1px solid var(--line);border-radius:22px;background:var(--raised);color:var(--ink);font-size:13px;font-weight:700;}
+.training-active .rest-bar {gap:8px;padding-inline:12px;}
+.training-active .rest-time {font-size:clamp(25px,7vw,39px);}
+.training-active .rest-actions .rest-continue {min-height:44px;padding:0 9px;border:1px solid var(--line);border-radius:22px;background:var(--raised);color:var(--ink);font-size:13px;white-space:nowrap;}
+.exercise-note {display:block;margin:4px 0 24px;padding:0 2px;color:var(--muted);}
+.exercise-note>span {display:block;margin-bottom:6px;font-size:12px;font-weight:650;letter-spacing:.02em;}
+.exercise-note textarea {display:block;width:100%;min-height:44px;overflow:hidden;resize:none;border:0;outline:0;border-radius:0;padding:4px 0 16px;background:transparent;box-shadow:none;color:var(--ink);font:inherit;line-height:1.5;-webkit-appearance:none;}
+.exercise-note textarea::placeholder {color:var(--muted);opacity:.8;}
 .workout-template-list {display:grid;gap:8px;margin-top:14px;}
 .workout-template-row {display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:7px;}
 .workout-template-row>button:first-child {display:flex;align-items:center;justify-content:flex-start;gap:10px;min-height:52px;text-align:left;}
