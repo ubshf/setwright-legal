@@ -40,7 +40,7 @@ async function signedInUser(req: Request) {
   return error ? null : data.user;
 }
 
-const defaults = { plan_enabled: false, plan_time: "18:00", plan_days: [] as number[], timezone: "Europe/Berlin", friend_enabled: false, friend_mode: "immediate", friend_time: "18:00", reaction_enabled: true, mention_enabled: true };
+const defaults = { plan_enabled: false, plan_time: "18:00", plan_days: [] as number[], timezone: "Europe/Berlin", friend_enabled: false, friend_mode: "immediate", friend_time: "18:00", friend_request_enabled: true, reaction_enabled: true, mention_enabled: true };
 async function preferences(userId: string) {
   const { data, error } = await admin.from("setwright_push_preferences").select("*").eq("user_id", userId).maybeSingle();
   if (error) throw error;
@@ -134,9 +134,9 @@ Deno.serve(async (req) => {
       if (eventsError) throw eventsError;
       for (const event of events ?? []) {
         const pref = await preferences(event.user_id);
-        const enabled = event.category === "plan" ? pref.plan_enabled : event.category === "friend" ? pref.friend_enabled : event.category === "reaction" ? pref.reaction_enabled : pref.mention_enabled;
+        const enabled = event.category === "plan" ? pref.plan_enabled : event.category === "friend" ? pref.friend_enabled : event.category === "friend_request" ? pref.friend_request_enabled : event.category === "reaction" ? pref.reaction_enabled : pref.mention_enabled;
         const postId = event.event_key.split(":")[1];
-        const url = event.category === "plan" ? "./?open=dashboard" : `./?open=social&post=${encodeURIComponent(postId)}`;
+        const url = event.category === "plan" ? "./?open=dashboard" : event.category === "friend_request" ? event.event_key.startsWith("friend-accepted:") ? `./?open=social&friend=${encodeURIComponent(postId)}` : "./?open=social&requests=incoming" : `./?open=social&post=${encodeURIComponent(postId)}`;
         const result = enabled ? await sendToUser(event.user_id, { title: event.title, body: event.body, tag: event.event_key, url }) : { sent: 0, failed: false };
         sent += result.sent;
         if (!result.failed || event.attempts >= 20) await admin.from("setwright_push_events").update({ sent_at: new Date().toISOString() }).eq("user_id", event.user_id).eq("event_key", event.event_key);
@@ -152,7 +152,7 @@ Deno.serve(async (req) => {
       const current = await preferences(user.id);
       const patch = body.preferences ?? {};
       const next: Record<string, any> = Object.fromEntries(Object.keys(defaults).map(key => [key, key in patch ? patch[key] : current[key as keyof typeof defaults]]));
-      if (!["plan_enabled", "friend_enabled", "reaction_enabled", "mention_enabled"].every(key => typeof next[key] === "boolean") ||
+      if (!["plan_enabled", "friend_enabled", "friend_request_enabled", "reaction_enabled", "mention_enabled"].every(key => typeof next[key] === "boolean") ||
         !["plan_time", "friend_time"].every(key => /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(String(next[key]))) ||
         !Array.isArray(next.plan_days) || next.plan_days.some((day: unknown) => !Number.isInteger(day) || Number(day) < 0 || Number(day) > 6) ||
         !["immediate", "daily"].includes(String(next.friend_mode)) || typeof next.timezone !== "string" || next.timezone.length > 64) return json({ error: "Ungültige Einstellungen." }, 400);
@@ -160,6 +160,24 @@ Deno.serve(async (req) => {
       const { error } = await admin.from("setwright_push_preferences").upsert({ user_id: user.id, ...next, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
       if (error) throw error;
       return json({ preferences: next });
+    }
+    if (body?.action === "notify-friend-request" || body?.action === "notify-friend-accepted") {
+      const friendId = String(body.friendId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(friendId) || friendId === user.id) return json({ queued: 0 });
+      const accepted = body.action === "notify-friend-accepted";
+      const { data: friendship, error } = await admin.from("social_friends_test").select("sender,recipient,status")
+        .eq("sender", accepted ? friendId : user.id).eq("recipient", accepted ? user.id : friendId)
+        .eq("status", accepted ? "accepted" : "pending").maybeSingle();
+      if (error) throw error;
+      if (!friendship) return json({ queued: 0 });
+      const recipient = accepted ? friendId : friendship.recipient;
+      if (!(await preferences(recipient)).friend_request_enabled) return json({ queued: 0 });
+      const { data: actor } = await admin.from("social_profiles_test").select("name").eq("id", user.id).maybeSingle();
+      const name = excerpt(actor?.name || "Jemand");
+      await queueEvent(recipient, `${accepted ? "friend-accepted" : "friend-request"}:${user.id}:${new Date().toISOString().slice(0, 10)}`, "friend_request",
+        accepted ? `${name} hat deine Anfrage angenommen` : `${name} möchte dein Freund sein`,
+        accepted ? "Ihr seid jetzt auf Setwright befreundet." : "Öffne die Anfrage in Social.");
+      return json({ queued: 1 });
     }
     if (body?.action === "notify-reaction") {
       const postId = String(body.postId ?? "");

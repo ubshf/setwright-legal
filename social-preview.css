@@ -95,8 +95,8 @@ nav.tabbar.glass-dock [data-social-tab] svg { width:23px;height:23px;fill:none;s
 .sp-swipe-wrap { position:relative; overflow:hidden; border-radius:13px; }
 .sp-friends-list { display:grid;gap:10px;margin-top:12px; }
 .sp-swipe-wrap.is-friend-row .sp-person { min-height:68px;padding:10px 12px;border:1px solid rgba(191,220,234,.2);border-radius:15px;background:linear-gradient(145deg,rgba(161,202,219,.13),rgba(17,29,39,.72)); }
-.sp-swipe-wrap.is-open .sp-person { transform:translateX(-62px); }
-.sp-swipe-trash { position:absolute; inset:0 0 0 auto; z-index:0; display:grid; place-items:center; width:62px; border:1px solid #c4515e55;border-radius:0 15px 15px 0;background:linear-gradient(145deg,#a8414d,#762d39); color:white; cursor:pointer; }
+.sp-friend-remove { display:grid;place-items:center;flex:none;width:40px;height:40px;border:1px solid rgba(191,220,234,.25);border-radius:14px;background:linear-gradient(145deg,#e1f3f42c,#15232d80);color:#d5e7ed;box-shadow:inset 0 1px 0 #ffffff35;font:inherit;cursor:pointer; }
+.sp-friend-remove svg { width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round; }
 .sp-icon-btn,.sp-accept { display:grid; place-items:center; flex:none; width:40px; height:40px; border:1px solid rgba(191,220,234,.25); border-radius:14px; background:rgba(173,212,228,.1); color:#e4f2f6; font-size:22px; cursor:pointer; }
 .sp-accept { background:linear-gradient(135deg,#d9f5f8,#9bcbd7); color:#10232c; font-weight:800; }
 .sp-actions { display:flex; gap:7px; }
