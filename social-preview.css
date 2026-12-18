@@ -243,6 +243,8 @@ nav.tabbar.glass-dock [data-social-tab] svg { width:23px;height:23px;fill:none;s
 .sp-results .sp-person { padding:12px;border:1px solid var(--line);border-radius:15px; }
 .sp-results .sp-swipe-wrap { overflow:visible; }
 .sp-results .sp-person-copy { overflow-wrap:anywhere; }
+.sp-search-heading { margin-top:4px !important; }
+.sp-search-status { flex:none; max-width:110px; color:#b9dce6; font-size:12px; text-align:right; }
 .sp-sharing > p { margin:0 0 18px;font-size:14px; }
 .sp-sharing .sp-setting-block > strong { display:block;margin-bottom:12px;font-size:17px; }
 .sp-scroll-top.circle { background:linear-gradient(145deg,#e1f3f42c,#15232d80);border:1px solid #e0eef041;box-shadow:inset 0 1px 0 #ffffff42,0 5px 13px #0000001f;backdrop-filter:blur(17px) saturate(130%); }
