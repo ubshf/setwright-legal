@@ -154,7 +154,7 @@ Deno.serve(async (req) => {
       if (!token || token !== current.cron_token) return json({ error: "Unauthorized" }, 401);
       const cutoff = new Date(Date.now() - 7 * 86400000).toISOString();
       const { data: expired, error } = await admin.from("social_posts_test").select("id,author,body")
-        .eq("kind", "message").lt("created_at", cutoff).order("created_at", { ascending: true }).limit(200);
+        .in("kind", ["message", "workout"]).lt("created_at", cutoff).order("created_at", { ascending: true }).limit(200);
       if (error) throw error;
       const ids = (expired ?? []).map(post => post.id);
       if (!ids.length) return json({ deleted: 0 });
@@ -163,9 +163,9 @@ Deno.serve(async (req) => {
         : []);
       if (paths.length) {
         const { error: storageError } = await admin.storage.from("social-message-files").remove(paths);
-        if (storageError) console.error("Expired message attachment cleanup", storageError);
+        if (storageError) console.error("Expired social attachment cleanup", storageError);
       }
-      const { error: deleteError } = await admin.from("social_posts_test").delete().in("id", ids).eq("kind", "message").lt("created_at", cutoff);
+      const { error: deleteError } = await admin.from("social_posts_test").delete().in("id", ids).in("kind", ["message", "workout"]).lt("created_at", cutoff);
       if (deleteError) throw deleteError;
       return json({ deleted: ids.length });
     }

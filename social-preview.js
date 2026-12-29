@@ -63,6 +63,7 @@
   const shortStatus = value => { const original=String(value||'').trim(),words=original.split(/\s+/);let result='';for(let word of words){if(!result&&Array.from(word).length>24)word=`${Array.from(word).slice(0,21).join('')}…`;const next=result?`${result} ${word}`:word;if(Array.from(next).length>48)break;result=next;}return result===original?result:`${result||Array.from(words[0]||'').slice(0,21).join('')}…`; };
   const save = patch => {state={...state,...patch};const {shareWorkouts,shareExercises,shareSets,shareDuration,shareProgress,settingsVersion}=state;localStorage.setItem(STATE_KEY,JSON.stringify({shareWorkouts,shareExercises,shareSets,shareDuration,shareProgress,settingsVersion}));render();if('reactions' in patch)syncReactions(patch.reactions).catch(showServerError);if('shareWorkouts' in patch||'shareExercises' in patch||'shareSets' in patch||'shareDuration' in patch)publishWorkout().then(refreshSocial).catch(showServerError);};
   const getHistory = () => { try { const data=JSON.parse(localStorage.getItem('satzwerk-v2')||'{}'); return Array.isArray(data.history)?data.history:[]; } catch { return []; } };
+  const socialCutoff = () => new Date(Date.now()-7*86400000).toISOString();
   const getRows = ex => [ex?.rows,ex?.entries,ex?.setEntries,Array.isArray(ex?.sets)?ex.sets:null].find(Array.isArray)||[];
   const getSetCount = ex => { const rows=getRows(ex); return rows.length||Number(ex?.sets)||0; };
   const getWorkoutStats = workout => {
@@ -197,11 +198,11 @@
   function renderBody(){
     const friends=state.friends.map(getPerson).filter(Boolean);
     const history=state.shareWorkouts?getHistory().slice(0,1):[];
-    if(view==='feed')return `<section class="sp-stack">${serverError?`<p class="sp-empty" role="status">${esc(serverError)}</p>`:''}${remotePosts.map(post=>post.kind==='workout'?makeFeedCard(getPerson(post.author),{...post.body,id:post.id,at:post.body.completedAt||post.created_at},post.author===sessionUser):renderMessages(post.id)).join('')}</section>`;
+    if(view==='feed')return `<section class="sp-stack">${serverError?`<p class="sp-empty" role="status">${esc(serverError)}</p>`:''}${!remotePosts.length&&!serverError?'<div class="sp-card" role="status"><h2>Hier ist es noch ruhig</h2><p>Nachrichten und geteilte Trainings bleiben sieben Tage sichtbar. Neue Beiträge erscheinen hier.</p></div>':''}${remotePosts.map(post=>post.kind==='workout'?makeFeedCard(getPerson(post.author),{...post.body,id:post.id,at:post.body.completedAt||post.created_at},post.author===sessionUser):renderMessages(post.id)).join('')}</section>`;
     if(view==='friends')return `<section class="sp-card"><h2>Freunde</h2><button class="sp-requests-link sp-requests-top" data-open-requests>${icon('request')} Anfragen${state.incoming.length?`<span>${state.incoming.length}</span>`:''}</button>${friends.length?`<div class="sp-friends-list">${friends.map(person=>profileRow(person,'friend')).join('')}</div>`:'<p class="sp-empty">Noch keine Freunde.</p>'}</section>`;
     if((view==='find'||view==='friends'||view==='sharing')&&!sessionUser)return '<section class="sp-card"><p>Bitte melde dich für diese Funktion über dein Profil an.</p></section>';
     if(view==='find')return `<section class="sp-card"><h2>Freunde finden</h2><label class="sp-search">${icon('search')}<input type="search" placeholder="Name oder @Benutzername" aria-label="Name oder Benutzername suchen"></label><h3 class="sp-search-heading">Vorschläge</h3><div class="sp-results">${suggestedPeople().map(searchRow).join('')}</div><p class="sp-empty sp-no-results" hidden>Keine passenden Profile.</p></section>`;
-    if(view==='sharing')return `<section class="sp-card sp-sharing"><h2>Social-Einstellungen</h2><p>Du legst fest, welche Trainingsdaten bestätigte Freunde sehen.</p><div class="sp-setting-block"><strong>Training teilen</strong><label class="sp-toggle"><span><strong>Workouts teilen</strong><small>Dein letztes abgeschlossenes Training im Feed.</small></span><input type="checkbox" data-pref="shareWorkouts" ${state.shareWorkouts?'checked':''}></label></div><div class="sp-setting-block"><div><strong>Workout-Details</strong><small>Mehr Details bauen auf der Übersicht auf.</small></div><div class="sp-detail-choices" role="group" aria-label="Geteilte Workout-Details"><button data-detail="overview" aria-pressed="${state.shareWorkouts}" ${!state.shareWorkouts?'disabled':''}><strong>Übersicht</strong><small>Name, Übungen, Sätze und Volumen</small></button><button data-detail="exercises" aria-pressed="${state.shareExercises}" ${!state.shareWorkouts?'disabled':''}><strong>Übungen</strong><small>Zusätzlich Übungsnamen und Satzanzahl</small></button><button data-detail="sets" aria-pressed="${state.shareSets}" ${!state.shareExercises?'disabled':''}><strong>Sätze und Gewichte</strong><small>Zusätzlich Wiederholungen und Gewicht je Satz</small></button></div></div><label class="sp-toggle"><span><strong>Trainingsdauer anzeigen</strong></span><input type="checkbox" data-pref="shareDuration" ${state.shareDuration?'checked':''}></label><label class="sp-toggle"><span><strong>Kraftverlauf teilen</strong><small>Steigerung aus höchstens fünf Trainings.</small></span><input type="checkbox" data-pref="shareProgress" ${state.shareProgress?'checked':''}></label></section>`;
+    if(view==='sharing')return `<section class="sp-card sp-sharing"><h2>Social-Einstellungen</h2><p>Du legst fest, welche Trainingsdaten bestätigte Freunde sehen.</p><div class="sp-setting-block"><strong>Training teilen</strong><label class="sp-toggle"><span><strong>Workouts teilen</strong><small>Deine Trainings der letzten sieben Tage im Feed.</small></span><input type="checkbox" data-pref="shareWorkouts" ${state.shareWorkouts?'checked':''}></label></div><div class="sp-setting-block"><div><strong>Workout-Details</strong><small>Mehr Details bauen auf der Übersicht auf.</small></div><div class="sp-detail-choices" role="group" aria-label="Geteilte Workout-Details"><button data-detail="overview" aria-pressed="${state.shareWorkouts}" ${!state.shareWorkouts?'disabled':''}><strong>Übersicht</strong><small>Name, Übungen, Sätze und Volumen</small></button><button data-detail="exercises" aria-pressed="${state.shareExercises}" ${!state.shareWorkouts?'disabled':''}><strong>Übungen</strong><small>Zusätzlich Übungsnamen und Satzanzahl</small></button><button data-detail="sets" aria-pressed="${state.shareSets}" ${!state.shareExercises?'disabled':''}><strong>Sätze und Gewichte</strong><small>Zusätzlich Wiederholungen und Gewicht je Satz</small></button></div></div><label class="sp-toggle"><span><strong>Trainingsdauer anzeigen</strong></span><input type="checkbox" data-pref="shareDuration" ${state.shareDuration?'checked':''}></label><label class="sp-toggle"><span><strong>Kraftverlauf teilen</strong><small>Steigerung aus höchstens fünf Trainings.</small></span><input type="checkbox" data-pref="shareProgress" ${state.shareProgress?'checked':''}></label></section>`;
     return '';
   }
   function render(){
@@ -419,7 +420,8 @@
   const stableJson=value=>JSON.stringify(value,(key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(name=>[name,item[name]])):item);
   async function publishWorkoutNow(){
     if(!sessionUser)return;
-    const history=getHistory();
+    const cutoff=Date.parse(socialCutoff());
+    const history=getHistory().filter(workout=>Number.isFinite(Date.parse(workout.at))&&Date.parse(workout.at)>=cutoff);
     const signature=JSON.stringify([sessionUser,state.shareWorkouts,state.shareExercises,state.shareSets,state.shareDuration,history]);
     if(signature===lastPublishedWorkoutSignature)return;
     const existing=await fetchSocialPosts(`author=eq.${sessionUser}&kind=eq.workout`);
@@ -441,7 +443,7 @@
     const sequence=++refreshSequence,session=authSession();
     sessionUser=session?.user?.id||null;
     if(!sessionUser){
-      const cutoff=encodeURIComponent(new Date(Date.now()-7*86400000).toISOString());
+      const cutoff=encodeURIComponent(socialCutoff());
       const [profiles,posts]=await Promise.all([api('social_profiles_test?select=id,name,handle,avatar,banner&limit=200'),fetchSocialPosts(`kind=eq.message&created_at=gte.${cutoff}`)]);
       if(sequence!==refreshSequence)return;
       people=profiles;remotePosts=posts;state={...state,friends:[],incoming:[],outgoing:[],messages:posts.map(p=>({...getPerson(p.author),id:p.id,authorId:p.author,text:p.body.text,attachments:p.body.attachments||[],replyTo:p.body.replyTo,mentions:p.body.mentions||[]})),reactions:{}};
@@ -452,8 +454,8 @@
     if(usernames[0]?.username)profile.handle=usernames[0].username;
     let card={};try{card=JSON.parse(localStorage.getItem('satzwerk-v2')||'{}').profile||{};}catch{}
     syncOwnProfile({id:sessionUser,...profile,bio:card.bio||'',status:card.status||'',banner:card.banner||'fjord'},sessionUser).catch(error=>console.warn('Social profile sync skipped:',error));
-    const cutoff=encodeURIComponent(new Date(Date.now()-7*86400000).toISOString());
-    const [profiles,friends,messages,workouts,reactions]=await Promise.all([api('social_profiles_test?select=*&limit=200'),api('social_friends_test?select=*'),fetchSocialPosts(`kind=eq.message&created_at=gte.${cutoff}`),fetchSocialPosts('kind=eq.workout'),api('social_reactions_test?select=*')]);
+    const cutoff=encodeURIComponent(socialCutoff());
+    const [profiles,friends,messages,workouts,reactions]=await Promise.all([api('social_profiles_test?select=*&limit=200'),api('social_friends_test?select=*'),fetchSocialPosts(`kind=eq.message&created_at=gte.${cutoff}`),fetchSocialPosts(`kind=eq.workout&created_at=gte.${cutoff}`),api('social_reactions_test?select=*')]);
     if(sequence!==refreshSequence)return;
     const posts=[...messages,...workouts];
     people=profiles.map(p=>({...p,focus:''}));
