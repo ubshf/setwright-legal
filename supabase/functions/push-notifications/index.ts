@@ -40,7 +40,7 @@ async function signedInUser(req: Request) {
   return error ? null : data.user;
 }
 
-const defaults = { plan_enabled: false, plan_time: "18:00", plan_days: [] as number[], timezone: "Europe/Berlin", friend_enabled: false, friend_mode: "immediate", friend_time: "18:00", friend_request_enabled: true, reaction_enabled: true, mention_enabled: true };
+const defaults = { plan_enabled: false, plan_time: "18:00", plan_days: [] as number[], plan_names: {} as Record<string, string>, timezone: "Europe/Berlin", friend_enabled: false, friend_mode: "immediate", friend_time: "18:00", friend_request_enabled: true, reaction_enabled: true, mention_enabled: true };
 async function preferences(userId: string) {
   const { data, error } = await admin.from("setwright_push_preferences").select("*").eq("user_id", userId).maybeSingle();
   if (error) throw error;
@@ -117,7 +117,7 @@ Deno.serve(async (req) => {
           await admin.from("setwright_push_jobs").update({ attempts: job.attempts + 1 }).eq("user_id", job.user_id).eq("job_key", job.job_key);
         }
       }
-      const { data: reminders, error: prefsError } = await admin.from("setwright_push_preferences").select("user_id,plan_days,plan_time,timezone").eq("plan_enabled", true);
+      const { data: reminders, error: prefsError } = await admin.from("setwright_push_preferences").select("user_id,plan_days,plan_names,plan_time,timezone").eq("plan_enabled", true);
       if (prefsError) throw prefsError;
       for (const pref of reminders ?? []) {
         try {
@@ -126,7 +126,10 @@ Deno.serve(async (req) => {
           const currentMinute = Number(local.hour) * 60 + Number(local.minute);
           const dueMinute = Number(pref.plan_time.slice(0, 2)) * 60 + Number(pref.plan_time.slice(3));
           if (pref.plan_days?.includes(day) && currentMinute >= dueMinute && currentMinute - dueMinute < 5) {
-            await queueEvent(pref.user_id, `plan:${local.year}-${local.month}-${local.day}`, "plan", "Heute ist Trainingstag 💪", "Dein Training steht heute an. Viel Spaß beim Trainieren!");
+            const name = excerpt(pref.plan_names?.[String(day)] || ""),variant = (Number(local.year) * 13 + Number(local.month) * 7 + Number(local.day)) % 3;
+            const titles = name ? [`Heute steht ${name} an 💪`, `Bereit für ${name}?`, `Dein Training heute: ${name}`] : ["Heute ist Trainingstag 💪", "Zeit für dein Training", "Dein Training wartet auf dich"];
+            const messages = ["Ein Satz nach dem anderen. Du kannst heute anfangen.", "Dein Plan ist bereit. Starte, wenn es für dich passt.", "Heute zählt jeder Satz. Viel Spaß beim Training!"];
+            await queueEvent(pref.user_id, `plan:${local.year}-${local.month}-${local.day}`, "plan", titles[variant], messages[variant]);
           }
         } catch (error) { console.error("Plan reminder", error); }
       }
@@ -145,6 +148,28 @@ Deno.serve(async (req) => {
       return json({ sent });
     }
 
+    if (body?.action === "expire-messages") {
+      const current = await config();
+      const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
+      if (!token || token !== current.cron_token) return json({ error: "Unauthorized" }, 401);
+      const cutoff = new Date(Date.now() - 7 * 86400000).toISOString();
+      const { data: expired, error } = await admin.from("social_posts_test").select("id,author,body")
+        .eq("kind", "message").lt("created_at", cutoff).order("created_at", { ascending: true }).limit(200);
+      if (error) throw error;
+      const ids = (expired ?? []).map(post => post.id);
+      if (!ids.length) return json({ deleted: 0 });
+      const paths = (expired ?? []).flatMap(post => Array.isArray(post.body?.attachments)
+        ? post.body.attachments.map((file: { path?: string }) => file?.path).filter((path: string | undefined): path is string => typeof path === "string" && path.startsWith(`${post.author}/${post.id}/`))
+        : []);
+      if (paths.length) {
+        const { error: storageError } = await admin.storage.from("social-message-files").remove(paths);
+        if (storageError) console.error("Expired message attachment cleanup", storageError);
+      }
+      const { error: deleteError } = await admin.from("social_posts_test").delete().in("id", ids).eq("kind", "message").lt("created_at", cutoff);
+      if (deleteError) throw deleteError;
+      return json({ deleted: ids.length });
+    }
+
     const user = await signedInUser(req);
     if (!user) return json({ error: "Bitte melde dich an." }, 401);
     if (body?.action === "get-preferences") return json({ preferences: await preferences(user.id) });
@@ -155,6 +180,7 @@ Deno.serve(async (req) => {
       if (!["plan_enabled", "friend_enabled", "friend_request_enabled", "reaction_enabled", "mention_enabled"].every(key => typeof next[key] === "boolean") ||
         !["plan_time", "friend_time"].every(key => /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(String(next[key]))) ||
         !Array.isArray(next.plan_days) || next.plan_days.some((day: unknown) => !Number.isInteger(day) || Number(day) < 0 || Number(day) > 6) ||
+        !next.plan_names || typeof next.plan_names !== "object" || Array.isArray(next.plan_names) || Object.entries(next.plan_names).some(([day, name]) => !/^[0-6]$/.test(day) || typeof name !== "string" || name.length > 80) ||
         !["immediate", "daily"].includes(String(next.friend_mode)) || typeof next.timezone !== "string" || next.timezone.length > 64) return json({ error: "Ungültige Einstellungen." }, 400);
       try { new Intl.DateTimeFormat("en", { timeZone: next.timezone }); } catch { return json({ error: "Ungültige Zeitzone." }, 400); }
       const { error } = await admin.from("setwright_push_preferences").upsert({ user_id: user.id, ...next, updated_at: new Date().toISOString() }, { onConflict: "user_id" });

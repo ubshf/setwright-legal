@@ -5,7 +5,7 @@
   const JOBS_KEY = 'setwright-push-schedule-v1';
   const WORKOUT_REMINDER_KEY = 'setwright-push-workout-reminder-v1';
   const ENDPOINT = `${SUPABASE_URL}/functions/v1/push-notifications`;
-  const DEFAULT_PREFS = { plan_enabled:false, plan_time:'18:00', plan_days:[], timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin', friend_enabled:false, friend_mode:'immediate', friend_time:'18:00', friend_request_enabled:true, reaction_enabled:true, mention_enabled:true };
+  const DEFAULT_PREFS = { plan_enabled:false, plan_time:'18:00', plan_days:[], plan_names:{}, timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin', friend_enabled:false, friend_mode:'immediate', friend_time:'18:00', friend_request_enabled:true, reaction_enabled:true, mention_enabled:true };
   let busy = false;
   let syncQueued = false;
   let pushPrefs = null, prefsUser = null, prefsPromise = null, lastPlanDays = '';
@@ -33,6 +33,11 @@
     let data;try { data = JSON.parse(localStorage.getItem(STATE_KEY) || '{}'); } catch { data = {}; }
     const names = ['sonntag','montag','dienstag','mittwoch','donnerstag','freitag','samstag'];
     return [...new Set((data.plans || []).map(plan => names.indexOf(String(plan.day || '').toLocaleLowerCase())).filter(day => day >= 0))].sort();
+  };
+  const planNames = plans => {
+    const days=['sonntag','montag','dienstag','mittwoch','donnerstag','freitag','samstag'],result={};
+    for(const plan of plans||[]){const day=days.indexOf(String(plan.day||'').toLocaleLowerCase()),name=String(plan.name||plan.title||'').trim();if(day>=0&&name)result[day]=[result[day],name].filter(Boolean).join(' · ').slice(0,80);}
+    return result;
   };
   async function loadPreferences() {
     const userId = session()?.user?.id;
@@ -208,13 +213,12 @@
   async function syncPlanDays() {
     if (!session()?.access_token) return;
     let data;try { data = JSON.parse(localStorage.getItem(STATE_KEY) || '{}'); } catch { data = {}; }
-    if (!data.plans?.length) return;
-    const days=planDays(),signature=days.join(',');
+    const days=planDays(),names=planNames(data.plans),signature=JSON.stringify([session()?.user?.id,days,names]);
     if(signature===lastPlanDays)return;
     await loadPreferences();
     if(!pushPrefs)return;
+    if(JSON.stringify(pushPrefs.plan_days||[])!==JSON.stringify(days)||JSON.stringify(pushPrefs.plan_names||{})!==JSON.stringify(names))await savePreferences({plan_days:days,plan_names:names});
     lastPlanDays=signature;
-    if(JSON.stringify(pushPrefs.plan_days||[])!==JSON.stringify(days))await savePreferences({plan_days:days});
   }
   function queueSync() {
     if (syncQueued) return;

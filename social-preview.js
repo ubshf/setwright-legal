@@ -17,6 +17,7 @@
   catch { state={...DEFAULTS}; }
   let pendingAttachments=[],editingAttachments=[];const signedFiles=new Map();
   let publishQueue=Promise.resolve();
+  let lastPublishedWorkoutSignature='';
   let keyboardLayout=null,searchTimer=null,searchSequence=0,refreshSequence=0,mentionSearchTimer=null,mentionSearchSequence=0,sendingMessage=false,composerDraft='',pendingMessageId=null,replyingMessageId=null,mentionMatches=[];
   let people=[],remotePosts=[],sessionUser=null,serverError='',editingMessage=null,lastProfileSyncUser=null,lastProfileSyncSignature='',profileSyncPromise=null;
   let view='feed', modal=null, returnView='feed', dock, appMain, root;
@@ -414,12 +415,34 @@
   }
   async function syncReactions(reactions){for(const [postId,entry] of Object.entries(reactions)){if(!remotePosts.some(p=>p.id===postId))continue;if(entry.you){const existing=await api(`social_reactions_test?post_id=eq.${postId}&user_id=eq.${sessionUser}`);if(existing[0]?.emoji===entry.you)continue;if(existing[0])await api(`social_reactions_test?post_id=eq.${postId}&user_id=eq.${sessionUser}`,'PATCH',{emoji:entry.you});else await api('social_reactions_test','POST',{post_id:postId,user_id:sessionUser,emoji:entry.you});notifyPush('notify-reaction',postId);}else await api(`social_reactions_test?post_id=eq.${postId}&user_id=eq.${sessionUser}`,'DELETE');}await refreshSocial();}
   function publishWorkout(){publishQueue=publishQueue.catch(()=>{}).then(publishWorkoutNow);return publishQueue;}
-  async function publishWorkoutNow(){if(!sessionUser)return;const existing=await api(`social_posts_test?author=eq.${sessionUser}&kind=eq.workout`);if(!state.shareWorkouts){if(existing[0])await api(`social_posts_test?id=eq.${existing[0].id}`,'DELETE');return;}const workout=getHistory()[0];if(!workout)return;const body={sourceWorkoutId:workout.id,completedAt:workout.at,name:workout.name,detailLevel:state.shareSets?'sets':state.shareExercises?'exercises':'basic',summary:getWorkoutStats(workout),durationSeconds:state.shareDuration?(workout.durationSeconds??workout.duration):undefined,exercises:(workout.exercises||[]).map(ex=>({name:state.shareExercises?ex.name:'Übung',sets:state.shareSets?getRows(ex):getSetCount(ex)}))};const sameWorkout=existing[0]&&(existing[0].body?.sourceWorkoutId?existing[0].body.sourceWorkoutId===workout.id:existing[0].body?.completedAt===workout.at);if(existing[0]&&!sameWorkout)await api(`social_posts_test?id=eq.${existing[0].id}`,'DELETE');if(sameWorkout){if(JSON.stringify(existing[0].body)!==JSON.stringify(body))await api(`social_posts_test?id=eq.${existing[0].id}`,'PATCH',{body});}else {await api('social_posts_test','POST',{id:workout.id,author:sessionUser,kind:'workout',body});notifyPush('notify-workout',workout.id);}}
+  async function fetchSocialPosts(filter){const posts=[];for(let offset=0;;offset+=200){const page=await api(`social_posts_test?select=*&${filter}&order=created_at.desc&limit=200&offset=${offset}`);posts.push(...page);if(page.length<200)return posts;}}
+  const stableJson=value=>JSON.stringify(value,(key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(name=>[name,item[name]])):item);
+  async function publishWorkoutNow(){
+    if(!sessionUser)return;
+    const history=getHistory();
+    const signature=JSON.stringify([sessionUser,state.shareWorkouts,state.shareExercises,state.shareSets,state.shareDuration,history]);
+    if(signature===lastPublishedWorkoutSignature)return;
+    const existing=await fetchSocialPosts(`author=eq.${sessionUser}&kind=eq.workout`);
+    if(!state.shareWorkouts){if(existing.length)await api(`social_posts_test?author=eq.${sessionUser}&kind=eq.workout`,'DELETE');lastPublishedWorkoutSignature=signature;return;}
+    const bySource=new Map(existing.map(post=>[String(post.body?.sourceWorkoutId||''),post]));
+    for(const [index,workout] of history.entries()){
+      const sourceWorkoutId=String(workout.id||workout.at||`legacy-${index}`);
+      const body={sourceWorkoutId,completedAt:workout.at,name:workout.name,detailLevel:state.shareSets?'sets':state.shareExercises?'exercises':'basic',summary:getWorkoutStats(workout),durationSeconds:state.shareDuration?(workout.durationSeconds??workout.duration):undefined,exercises:(workout.exercises||[]).map(ex=>({name:state.shareExercises?ex.name:'Übung',sets:state.shareSets?getRows(ex):getSetCount(ex)}))};
+      const previous=bySource.get(sourceWorkoutId);
+      if(previous){if(stableJson(previous.body)!==stableJson(body))await api(`social_posts_test?id=eq.${previous.id}`,'PATCH',{body});continue;}
+      const id=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sourceWorkoutId)?sourceWorkoutId:crypto.randomUUID();
+      await api('social_posts_test','POST',{id,author:sessionUser,kind:'workout',body});
+      bySource.set(sourceWorkoutId,{id,body});
+      if(index===0&&Date.now()-Date.parse(workout.at)>=0&&Date.now()-Date.parse(workout.at)<10*60*1000)await notifyPush('notify-workout',id);
+    }
+    lastPublishedWorkoutSignature=signature;
+  }
   async function refreshSocial(force=false){
     const sequence=++refreshSequence,session=authSession();
     sessionUser=session?.user?.id||null;
     if(!sessionUser){
-      const [profiles,posts]=await Promise.all([api('social_profiles_test?select=id,name,handle,avatar,banner&limit=200'),api('social_posts_test?select=*&kind=eq.message&order=created_at.desc&limit=200')]);
+      const cutoff=encodeURIComponent(new Date(Date.now()-7*86400000).toISOString());
+      const [profiles,posts]=await Promise.all([api('social_profiles_test?select=id,name,handle,avatar,banner&limit=200'),fetchSocialPosts(`kind=eq.message&created_at=gte.${cutoff}`)]);
       if(sequence!==refreshSequence)return;
       people=profiles;remotePosts=posts;state={...state,friends:[],incoming:[],outgoing:[],messages:posts.map(p=>({...getPerson(p.author),id:p.id,authorId:p.author,text:p.body.text,attachments:p.body.attachments||[],replyTo:p.body.replyTo,mentions:p.body.mentions||[]})),reactions:{}};
       if(root&&!root.hidden&&!modal)render();
@@ -429,17 +452,27 @@
     if(usernames[0]?.username)profile.handle=usernames[0].username;
     let card={};try{card=JSON.parse(localStorage.getItem('satzwerk-v2')||'{}').profile||{};}catch{}
     syncOwnProfile({id:sessionUser,...profile,bio:card.bio||'',status:card.status||'',banner:card.banner||'fjord'},sessionUser).catch(error=>console.warn('Social profile sync skipped:',error));
-    const [profiles,friends,posts,reactions]=await Promise.all([api('social_profiles_test?select=*&limit=200'),api('social_friends_test?select=*'),api('social_posts_test?select=*&order=created_at.desc&limit=200'),api('social_reactions_test?select=*')]);
+    const cutoff=encodeURIComponent(new Date(Date.now()-7*86400000).toISOString());
+    const [profiles,friends,messages,workouts,reactions]=await Promise.all([api('social_profiles_test?select=*&limit=200'),api('social_friends_test?select=*'),fetchSocialPosts(`kind=eq.message&created_at=gte.${cutoff}`),fetchSocialPosts('kind=eq.workout'),api('social_reactions_test?select=*')]);
     if(sequence!==refreshSequence)return;
+    const posts=[...messages,...workouts];
     people=profiles.map(p=>({...p,focus:''}));
-    remotePosts=posts.sort((a,b)=>Date.parse(b.kind==='workout'?(b.body.completedAt||b.created_at):b.created_at)-Date.parse(a.kind==='workout'?(a.body.completedAt||a.created_at):a.created_at));
+    const postDate=post=>{const completed=post.kind==='workout'?Date.parse(post.body?.completedAt):NaN;return Number.isFinite(completed)?completed:Date.parse(post.created_at)||0;};
+    remotePosts=posts.sort((a,b)=>postDate(b)-postDate(a)||Date.parse(b.created_at)-Date.parse(a.created_at));
     const grouped={};reactions.forEach(r=>{(grouped[r.post_id]??={})[r.user_id===sessionUser?'you':r.user_id]=r.emoji;});
     state={...state,friends:friends.filter(f=>f.status==='accepted').map(f=>f.sender===sessionUser?f.recipient:f.sender),incoming:friends.filter(f=>f.status==='pending'&&f.recipient===sessionUser).map(f=>f.sender),outgoing:friends.filter(f=>f.status==='pending'&&f.sender===sessionUser).map(f=>f.recipient),messages:posts.filter(p=>p.kind==='message').map(p=>({...getPerson(p.author),id:p.id,authorId:p.author,text:p.body.text,attachments:p.body.attachments||[],replyTo:p.body.replyTo,mentions:p.body.mentions||[]})),reactions:grouped};
     serverError='';
     if(root&&!root.hidden&&!modal&&(force||!root.querySelector('input:focus,textarea:focus')))render();
     focusNotificationFriend();
   }
-  refreshSocial().then(publishWorkout).catch(showServerError);setInterval(()=>{if(!document.hidden&&!root?.hidden)refreshSocial().then(publishWorkout).then(()=>refreshSocial()).catch(showServerError);},5000);
+  let lastObservedWorkoutId=String(getHistory()[0]?.id||'');
+  refreshSocial().then(publishWorkout).catch(showServerError);setInterval(()=>{
+    const latest=String(getHistory()[0]?.id||''),newWorkout=!!latest&&latest!==lastObservedWorkoutId;
+    lastObservedWorkoutId=latest;
+    if(document.hidden)return;
+    if(root&&!root.hidden)refreshSocial().then(publishWorkout).then(()=>refreshSocial()).catch(showServerError);
+    else if(newWorkout)refreshSocial().then(publishWorkout).catch(showServerError);
+  },5000);
   document.addEventListener('click',event=>{if(event.target.closest('nav.tabbar.glass-dock [data-dock-tab]:not([data-social-tab])'))hide();},true);
   document.addEventListener('pointerdown',event=>{if(!event.target.closest('.sp-reaction-area'))root?.querySelectorAll('.sp-reaction-picker:not([hidden])').forEach(picker=>picker.hidden=true);},true);
   const observer=new MutationObserver(()=>{if(ensureUI()){if(!root.hidden&&appMain.hidden!==true)appMain.hidden=true;openNotificationSocial();}});
