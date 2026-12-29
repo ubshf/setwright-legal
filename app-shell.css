@@ -2,6 +2,17 @@
 :root { --app-dock-layer:60; --app-dock-blur-layer:40; }
 :root:has(.glass-dock)::after { z-index:var(--app-dock-blur-layer) !important; }
 .app .tabbar.glass-dock { z-index:var(--app-dock-layer) !important; }
+@media (max-width:849px) {
+  /* Keep the dock in the viewport when iOS repaints after native settings controls. */
+  .app > nav.tabbar.glass-dock {
+    position:fixed !important;
+    top:auto !important;
+    bottom:var(--dock-bottom,calc(10px + env(safe-area-inset-bottom,0px))) !important;
+    left:50% !important;
+    transform:translate3d(-50%,0,0) !important;
+    will-change:transform;
+  }
+}
 :root:has(.social-preview-screen:not([hidden])),body:has(.social-preview-screen:not([hidden])) { max-width:100%;overflow-x:clip; }
 /* Avoid trapping the dock in the app's former z-index:1 stacking context. */
 .app { z-index:auto; }

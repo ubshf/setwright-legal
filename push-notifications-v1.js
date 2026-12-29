@@ -60,7 +60,9 @@
     const panel = document.querySelector('[data-push-settings]');if(!panel || !pushPrefs)return;
     for(const key of ['plan_enabled','friend_enabled','friend_request_enabled','reaction_enabled','mention_enabled']){const field=panel.querySelector(`[data-push-pref="${key}"]`);if(field)field.checked=!!pushPrefs[key];}
     for(const key of ['plan_time','friend_time','friend_mode']){const field=panel.querySelector(`[data-push-pref="${key}"]`);if(field)field.value=pushPrefs[key];}
-    const friendTime=panel.querySelector('[data-friend-time-row]');if(friendTime)friendTime.hidden=pushPrefs.friend_mode!=='daily';
+    const planTime=panel.querySelector('[data-plan-time-row]');if(planTime)planTime.hidden=!pushPrefs.plan_enabled;
+    const friendDelivery=panel.querySelector('[data-friend-delivery-row]');if(friendDelivery)friendDelivery.hidden=!pushPrefs.friend_enabled;
+    const friendTime=panel.querySelector('[data-friend-time-row]');if(friendTime)friendTime.hidden=!pushPrefs.friend_enabled||pushPrefs.friend_mode!=='daily';
     const days=panel.querySelector('[data-plan-days]');if(days)days.textContent=pushPrefs.plan_days?.length?`Geplant: ${pushPrefs.plan_days.map(day=>['So','Mo','Di','Mi','Do','Fr','Sa'][day]).join(', ')}`:'Für flexible Trainingstage gibt es keine feste Erinnerung.';
   }
 
@@ -71,7 +73,7 @@
     const general = [...(settingsMain?.querySelectorAll('section.sheet.preferences') || [])]
       .find(section => /Globale Satzpause|Global rest/i.test(section.innerText || ''));
     let panel = document.querySelector('[data-push-settings]');
-    if (panel && (!general || panel.parentElement !== general)) {
+    if (panel && (!general || panel.previousElementSibling !== general)) {
       panel.remove();
       panel = null;
     }
@@ -80,8 +82,36 @@
     panel = document.createElement('section');
     panel.className = 'sheet preferences push-notification-settings';
     panel.dataset.pushSettings = 'true';
-    panel.innerHTML = '<h2>Benachrichtigungen</h2><p class="push-notification-note">Satzpausen, Training und Social auf diesem Gerät erhalten.</p><button type="button" class="outline full" data-push-toggle>Benachrichtigungen werden geprüft …</button><small class="push-notification-status" data-push-status aria-live="polite"></small><label class="pref-row push-workout-reminder"><span><strong>Nach drei Stunden erinnern</strong><small>Wenn eine Einheit länger als drei Stunden läuft.</small></span><input type="checkbox" data-push-workout-reminder></label><div class="push-setting-group"><h3>Motivation</h3><label class="pref-row"><span><strong>Am Trainingstag erinnern</strong><small data-plan-days></small></span><input type="checkbox" data-push-pref="plan_enabled"></label><label class="pref-row push-time-row"><span>Uhrzeit für Trainingstage</span><input type="time" data-push-pref="plan_time"></label><label class="pref-row"><span><strong>Wenn Freunde trainiert haben</strong><small>Bei einem neu geteilten Training.</small></span><input type="checkbox" data-push-pref="friend_enabled"></label><label class="pref-row push-time-row"><span>Zustellung</span><select data-push-pref="friend_mode"><option value="immediate">Sofort</option><option value="daily">Zur gewählten Uhrzeit</option></select></label><label class="pref-row push-time-row" data-friend-time-row hidden><span>Uhrzeit für Freundesaktivitäten</span><input type="time" data-push-pref="friend_time"></label></div><div class="push-setting-group"><h3>Social</h3><label class="pref-row"><span><strong>Freundschaftsanfragen</strong><small>Neue Anfragen und angenommene Anfragen.</small></span><input type="checkbox" data-push-pref="friend_request_enabled"></label><label class="pref-row"><span><strong>Reaktionen</strong><small>Wenn jemand auf deine Nachricht oder dein Training reagiert.</small></span><input type="checkbox" data-push-pref="reaction_enabled"></label><label class="pref-row"><span><strong>Antworten und @Markierungen</strong><small>Mit kurzem Ausschnitt der Nachricht.</small></span><input type="checkbox" data-push-pref="mention_enabled"></label></div>';
-    general.append(panel);
+    panel.innerHTML = `
+      <header class="push-intro">
+        <span class="push-eyebrow">DEINE HINWEISE</span>
+        <h2>Benachrichtigungen</h2>
+        <p>Wähle aus, was dich beim Training und in Social erreichen soll.</p>
+      </header>
+      <div class="push-device">
+        <div class="push-device-head"><strong>Dieses Gerät</strong><span>Push</span></div>
+        <button type="button" class="outline full push-device-button" data-push-toggle>Benachrichtigungen werden geprüft …</button>
+        <small class="push-notification-status" data-push-status aria-live="polite"></small>
+      </div>
+      <section class="push-setting-group" aria-label="Training">
+        <header class="push-group-head"><h3>Training</h3><p>Erinnerungen für deine laufende Einheit</p></header>
+        <label class="push-option"><span><strong>Nach drei Stunden erinnern</strong><small>Wenn deine Einheit noch läuft.</small></span><input type="checkbox" data-push-workout-reminder></label>
+      </section>
+      <section class="push-setting-group" aria-label="Motivation">
+        <header class="push-group-head"><h3>Motivation</h3><p>Dein Plan und die Trainings deiner Freunde</p></header>
+        <label class="push-option"><span><strong>Am Trainingstag erinnern</strong><small data-plan-days></small></span><input type="checkbox" data-push-pref="plan_enabled"></label>
+        <label class="push-detail-row" data-plan-time-row><span>Uhrzeit</span><input type="time" data-push-pref="plan_time" aria-label="Uhrzeit für Trainingstage"></label>
+        <label class="push-option"><span><strong>Wenn Freunde trainiert haben</strong><small>Bei einem neu geteilten Workout.</small></span><input type="checkbox" data-push-pref="friend_enabled"></label>
+        <label class="push-detail-row" data-friend-delivery-row><span>Zustellung</span><select data-push-pref="friend_mode" aria-label="Zustellung für Freundesaktivitäten"><option value="immediate">Sofort</option><option value="daily">Zur gewählten Uhrzeit</option></select></label>
+        <label class="push-detail-row" data-friend-time-row hidden><span>Uhrzeit</span><input type="time" data-push-pref="friend_time" aria-label="Uhrzeit für Freundesaktivitäten"></label>
+      </section>
+      <section class="push-setting-group" aria-label="Social">
+        <header class="push-group-head"><h3>Social</h3><p>Wichtige Aktivitäten mit anderen</p></header>
+        <label class="push-option"><span><strong>Freundschaftsanfragen</strong><small>Neue und angenommene Anfragen.</small></span><input type="checkbox" data-push-pref="friend_request_enabled"></label>
+        <label class="push-option"><span><strong>Reaktionen</strong><small>Auf deine Nachrichten oder Workouts.</small></span><input type="checkbox" data-push-pref="reaction_enabled"></label>
+        <label class="push-option"><span><strong>Antworten und @Markierungen</strong><small>Mit kurzem Nachrichtenausschnitt.</small></span><input type="checkbox" data-push-pref="mention_enabled"></label>
+      </section>`;
+    general.after(panel);
     panel.querySelector('[data-push-toggle]').addEventListener('click', togglePush);
     const workoutReminder = panel.querySelector('[data-push-workout-reminder]');
     workoutReminder.checked = localStorage.getItem(WORKOUT_REMINDER_KEY) !== 'false';
