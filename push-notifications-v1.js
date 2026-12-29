@@ -5,7 +5,7 @@
   const JOBS_KEY = 'setwright-push-schedule-v1';
   const WORKOUT_REMINDER_KEY = 'setwright-push-workout-reminder-v1';
   const ENDPOINT = `${SUPABASE_URL}/functions/v1/push-notifications`;
-  const DEFAULT_PREFS = { plan_enabled:false, plan_time:'18:00', plan_days:[], plan_names:{}, timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin', friend_enabled:false, friend_mode:'immediate', friend_time:'18:00', friend_request_enabled:true, reaction_enabled:true, mention_enabled:true };
+  const DEFAULT_PREFS = { plan_enabled:true, plan_time:'09:00', plan_days:[], plan_names:{}, timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin', friend_enabled:true, friend_mode:'immediate', friend_time:'09:00', friend_request_enabled:true, reaction_enabled:true, mention_enabled:true };
   let busy = false;
   let syncQueued = false;
   let pushPrefs = null, prefsUser = null, prefsPromise = null, lastPlanDays = '';
@@ -60,6 +60,7 @@
     const panel = document.querySelector('[data-push-settings]');if(!panel || !pushPrefs)return;
     for(const key of ['plan_enabled','friend_enabled','friend_request_enabled','reaction_enabled','mention_enabled']){const field=panel.querySelector(`[data-push-pref="${key}"]`);if(field)field.checked=!!pushPrefs[key];}
     for(const key of ['plan_time','friend_time','friend_mode']){const field=panel.querySelector(`[data-push-pref="${key}"]`);if(field)field.value=pushPrefs[key];}
+    for(const key of ['plan_time','friend_time']){const value=panel.querySelector(`[data-push-time-value="${key}"]`);if(value)value.textContent=pushPrefs[key];}
     const planTime=panel.querySelector('[data-plan-time-row]');if(planTime)planTime.hidden=!pushPrefs.plan_enabled;
     const friendDelivery=panel.querySelector('[data-friend-delivery-row]');if(friendDelivery)friendDelivery.hidden=!pushPrefs.friend_enabled;
     const friendTime=panel.querySelector('[data-friend-time-row]');if(friendTime)friendTime.hidden=!pushPrefs.friend_enabled||pushPrefs.friend_mode!=='daily';
@@ -100,10 +101,10 @@
       <section class="push-setting-group" aria-label="Motivation">
         <header class="push-group-head"><h3>Motivation</h3><p>Dein Plan und die Trainings deiner Freunde</p></header>
         <label class="push-option"><span><strong>Am Trainingstag erinnern</strong><small data-plan-days></small></span><input type="checkbox" data-push-pref="plan_enabled"></label>
-        <label class="push-detail-row" data-plan-time-row><span>Uhrzeit</span><input type="time" data-push-pref="plan_time" aria-label="Uhrzeit für Trainingstage"></label>
+        <label class="push-detail-row" data-plan-time-row><span>Uhrzeit</span><span class="push-time-control"><span data-push-time-value="plan_time">09:00</span><input type="time" data-push-pref="plan_time" aria-label="Uhrzeit für Trainingstage"></span></label>
         <label class="push-option"><span><strong>Wenn Freunde trainiert haben</strong><small>Bei einem neu geteilten Workout.</small></span><input type="checkbox" data-push-pref="friend_enabled"></label>
         <label class="push-detail-row" data-friend-delivery-row><span>Zustellung</span><select data-push-pref="friend_mode" aria-label="Zustellung für Freundesaktivitäten"><option value="immediate">Sofort</option><option value="daily">Zur gewählten Uhrzeit</option></select></label>
-        <label class="push-detail-row" data-friend-time-row hidden><span>Uhrzeit</span><input type="time" data-push-pref="friend_time" aria-label="Uhrzeit für Freundesaktivitäten"></label>
+        <label class="push-detail-row" data-friend-time-row hidden><span>Uhrzeit</span><span class="push-time-control"><span data-push-time-value="friend_time">09:00</span><input type="time" data-push-pref="friend_time" aria-label="Uhrzeit für Freundesaktivitäten"></span></label>
       </section>
       <section class="push-setting-group" aria-label="Social">
         <header class="push-group-head"><h3>Social</h3><p>Wichtige Aktivitäten mit anderen</p></header>

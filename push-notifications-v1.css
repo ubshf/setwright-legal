@@ -83,7 +83,6 @@
   color: var(--muted);
   font-size: 13px;
 }
-.push-setting-group .push-detail-row input[type=time],
 .push-setting-group .push-detail-row select {
   display: block;
   width: 100%;
@@ -101,7 +100,35 @@
   font-size: 16px;
 }
 .push-setting-group .push-detail-row select { appearance: auto; -webkit-appearance: menulist; font-size: 14px; }
-.push-setting-group .push-detail-row input[type=time]::-webkit-date-and-time-value { text-align: left; }
+.push-time-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #0c1923a8;
+  color: var(--ink);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.push-time-control:focus-within { outline: 2px solid var(--accent, #bde8ed); outline-offset: 3px; }
+.push-setting-group .push-time-control input[type=time] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
 .push-setting-group [hidden] { display: none !important; }
 @media (max-width: 370px) {
   .push-notification-settings { padding: 17px; }

@@ -40,7 +40,7 @@ async function signedInUser(req: Request) {
   return error ? null : data.user;
 }
 
-const defaults = { plan_enabled: false, plan_time: "18:00", plan_days: [] as number[], plan_names: {} as Record<string, string>, timezone: "Europe/Berlin", friend_enabled: false, friend_mode: "immediate", friend_time: "18:00", friend_request_enabled: true, reaction_enabled: true, mention_enabled: true };
+const defaults = { plan_enabled: true, plan_time: "09:00", plan_days: [] as number[], plan_names: {} as Record<string, string>, timezone: "Europe/Berlin", friend_enabled: true, friend_mode: "immediate", friend_time: "09:00", friend_request_enabled: true, reaction_enabled: true, mention_enabled: true };
 async function preferences(userId: string) {
   const { data, error } = await admin.from("setwright_push_preferences").select("*").eq("user_id", userId).maybeSingle();
   if (error) throw error;
