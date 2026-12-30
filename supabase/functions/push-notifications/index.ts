@@ -156,16 +156,20 @@ Deno.serve(async (req) => {
       const { data: expired, error } = await admin.from("social_posts_test").select("id,author,body")
         .in("kind", ["message", "workout"]).lt("created_at", cutoff).order("created_at", { ascending: true }).limit(200);
       if (error) throw error;
-      const ids = (expired ?? []).map(post => post.id);
+      const { data: oldWorkouts, error: workoutError } = await admin.from("social_posts_test").select("id,author,body")
+        .eq("kind", "workout").lt("body->>completedAt", cutoff).order("created_at", { ascending: true }).limit(200);
+      if (workoutError) throw workoutError;
+      const due = [...new Map([...(expired ?? []), ...(oldWorkouts ?? [])].map(post => [post.id, post])).values()];
+      const ids = due.map(post => post.id);
       if (!ids.length) return json({ deleted: 0 });
-      const paths = (expired ?? []).flatMap(post => Array.isArray(post.body?.attachments)
+      const paths = due.flatMap(post => Array.isArray(post.body?.attachments)
         ? post.body.attachments.map((file: { path?: string }) => file?.path).filter((path: string | undefined): path is string => typeof path === "string" && path.startsWith(`${post.author}/${post.id}/`))
         : []);
       if (paths.length) {
         const { error: storageError } = await admin.storage.from("social-message-files").remove(paths);
         if (storageError) console.error("Expired social attachment cleanup", storageError);
       }
-      const { error: deleteError } = await admin.from("social_posts_test").delete().in("id", ids).in("kind", ["message", "workout"]).lt("created_at", cutoff);
+      const { error: deleteError } = await admin.from("social_posts_test").delete().in("id", ids).in("kind", ["message", "workout"]);
       if (deleteError) throw deleteError;
       return json({ deleted: ids.length });
     }

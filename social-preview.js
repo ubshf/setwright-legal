@@ -198,7 +198,7 @@
   function renderBody(){
     const friends=state.friends.map(getPerson).filter(Boolean);
     const history=state.shareWorkouts?getHistory().slice(0,1):[];
-    if(view==='feed')return `<section class="sp-stack">${serverError?`<p class="sp-empty" role="status">${esc(serverError)}</p>`:''}${!remotePosts.length&&!serverError?'<div class="sp-card" role="status"><h2>Hier ist es noch ruhig</h2><p>Nachrichten und geteilte Trainings bleiben sieben Tage sichtbar. Neue Beiträge erscheinen hier.</p></div>':''}${remotePosts.map(post=>post.kind==='workout'?makeFeedCard(getPerson(post.author),{...post.body,id:post.id,at:post.body.completedAt||post.created_at},post.author===sessionUser):renderMessages(post.id)).join('')}</section>`;
+    if(view==='feed')return `<section class="sp-stack">${serverError?`<p class="sp-empty" role="status">${esc(serverError)}</p>`:''}${!remotePosts.length&&!serverError?'<div class="sp-card" role="status"><h2>Hier ist es noch ruhig</h2><p>Nachrichten und geteilte Trainings bleiben sieben Tage sichtbar. Neue Beiträge erscheinen hier.</p></div>':''}${sessionUser&&state.friends.length&&remotePosts.length&&!remotePosts.some(post=>post.kind==='workout'&&post.author!==sessionUser)?'<p class="sp-empty">Von deinen Freunden gibt es derzeit keine geteilten Trainings der letzten sieben Tage.</p>':''}${remotePosts.map(post=>post.kind==='workout'?makeFeedCard(getPerson(post.author),{...post.body,id:post.id,at:post.body.completedAt||post.created_at},post.author===sessionUser):renderMessages(post.id)).join('')}</section>`;
     if(view==='friends')return `<section class="sp-card"><h2>Freunde</h2><button class="sp-requests-link sp-requests-top" data-open-requests>${icon('request')} Anfragen${state.incoming.length?`<span>${state.incoming.length}</span>`:''}</button>${friends.length?`<div class="sp-friends-list">${friends.map(person=>profileRow(person,'friend')).join('')}</div>`:'<p class="sp-empty">Noch keine Freunde.</p>'}</section>`;
     if((view==='find'||view==='friends'||view==='sharing')&&!sessionUser)return '<section class="sp-card"><p>Bitte melde dich für diese Funktion über dein Profil an.</p></section>';
     if(view==='find')return `<section class="sp-card"><h2>Freunde finden</h2><label class="sp-search">${icon('search')}<input type="search" placeholder="Name oder @Benutzername" aria-label="Name oder Benutzername suchen"></label><h3 class="sp-search-heading">Vorschläge</h3><div class="sp-results">${suggestedPeople().map(searchRow).join('')}</div><p class="sp-empty sp-no-results" hidden>Keine passenden Profile.</p></section>`;
@@ -454,10 +454,11 @@
     if(usernames[0]?.username)profile.handle=usernames[0].username;
     let card={};try{card=JSON.parse(localStorage.getItem('satzwerk-v2')||'{}').profile||{};}catch{}
     syncOwnProfile({id:sessionUser,...profile,bio:card.bio||'',status:card.status||'',banner:card.banner||'fjord'},sessionUser).catch(error=>console.warn('Social profile sync skipped:',error));
-    const cutoff=encodeURIComponent(socialCutoff());
+    const cutoffDate=socialCutoff(),cutoff=encodeURIComponent(cutoffDate);
     const [profiles,friends,messages,workouts,reactions]=await Promise.all([api('social_profiles_test?select=*&limit=200'),api('social_friends_test?select=*'),fetchSocialPosts(`kind=eq.message&created_at=gte.${cutoff}`),fetchSocialPosts(`kind=eq.workout&created_at=gte.${cutoff}`),api('social_reactions_test?select=*')]);
     if(sequence!==refreshSequence)return;
-    const posts=[...messages,...workouts];
+    const completedCutoff=Date.parse(cutoffDate);
+    const posts=[...messages,...workouts.filter(post=>{const completed=Date.parse(post.body?.completedAt);return !Number.isFinite(completed)||completed>=completedCutoff;})];
     people=profiles.map(p=>({...p,focus:''}));
     const postDate=post=>{const completed=post.kind==='workout'?Date.parse(post.body?.completedAt):NaN;return Number.isFinite(completed)?completed:Date.parse(post.created_at)||0;};
     remotePosts=posts.sort((a,b)=>postDate(b)-postDate(a)||Date.parse(b.created_at)-Date.parse(a.created_at));
